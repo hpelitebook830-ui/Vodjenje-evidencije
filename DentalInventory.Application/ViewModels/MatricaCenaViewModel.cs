@@ -143,6 +143,47 @@ public partial class MatricaCenaViewModel : TabViewModelBase
         _ = InitAsync();
     }
 
+    public override async Task RefreshAsync()
+    {
+        // Osvežavamo šifarnike, ali ne učitavamo ponovo nacrt matrice
+        // kako ne bismo pregazili cene i izmene koje korisnik trenutno unosi.
+        var selectedShades = Redovi.ToDictionary(
+            row => row.Id,
+            row => row.SelektovanaNijansa?.Name ?? string.Empty);
+
+        Groups.Clear();
+        foreach (var group in await _catalog.GetGroupsAsync()) Groups.Add(group);
+
+        AllMaterials.Clear();
+        foreach (var material in await _catalog.GetMaterialsAsync()) AllMaterials.Add(material);
+
+        AllShades.Clear();
+        foreach (var shade in await _shadeService.GetShadesAsync()) AllShades.Add(shade);
+
+        foreach (var row in Redovi)
+        {
+            var groupId = row.Grupa?.Id;
+            var materialId = row.Materijal?.Id;
+            row.Grupa = groupId.HasValue ? Groups.FirstOrDefault(g => g.Id == groupId.Value) : null;
+            row.OsveziFiltriraneMaterijale();
+            row.Materijal = materialId.HasValue
+                ? AllMaterials.FirstOrDefault(m => m.Id == materialId.Value)
+                : null;
+
+            var shadeName = selectedShades[row.Id];
+            row.SelektovanaNijansa = string.IsNullOrWhiteSpace(shadeName)
+                ? null
+                : AllShades.FirstOrDefault(sh => sh.Name == shadeName);
+        }
+
+        var currentSuppliers = await _supplierService.GetSuppliersAsync();
+        foreach (var header in Suppliers)
+        {
+            var latest = currentSuppliers.FirstOrDefault(s => s.Id == header.Supplier.Id);
+            if (latest != null) header.Name = latest.Name;
+        }
+    }
+
     private async Task InitAsync()
     {
         try
