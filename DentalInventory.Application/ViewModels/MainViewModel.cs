@@ -31,24 +31,30 @@ public partial class MainViewModel : ObservableObject
         var stanjeVm = new StanjeViewModel(inventory, catalog, orders);
         var prijemVm = new PrijemRobeViewModel(inventory, orders);
         var trosenjeVm = new TrosenjeViewModel(catalog, inventory, shadeService);
+        var katalogVm = new KatalogViewModel(catalog, supplierService, shadeService);
+        var nabavkaVm = new NabavkaViewModel(catalog, inventory, receiptArchive, shadeService, orders);
+        var istorijaVm = new IstorijaViewModel(inventory);
+
+        var pocetna = new MainSectionViewModel("🏠 Početna", stanjeVm);
+        var materijali = new MainSectionViewModel("📋 Materijali", katalogVm, matricaVm);
+        var magacin = new MainSectionViewModel("📦 Magacin", trosenjeVm, prijemVm);
+        var nabavka = new MainSectionViewModel("🛒 Nabavka", nabavkaVm);
+        var izvestaji = new MainSectionViewModel("📊 Izveštaji", istorijaVm);
 
         stanjeVm.DodajUNarudzbinuRequested += async (materialId, materialName, shade, kolicina, jedinica) =>
         {
             await matricaVm.DodajStavkuIzUpozorenjaAsync(materialId, materialName, shade, kolicina, jedinica);
-            SelectedTab = matricaVm;
+            SelectedTab = materijali;
+            materijali.SelectedPage = matricaVm;
         };
 
-        Tabs.Add(matricaVm);
-        Tabs.Add(new NabavkaViewModel(catalog, inventory, receiptArchive, shadeService, orders));
-        Tabs.Add(trosenjeVm);
-        Tabs.Add(stanjeVm);
-        Tabs.Add(prijemVm);
-        Tabs.Add(new IstorijaViewModel(inventory));
-        Tabs.Add(new TabViewModelBase { Title = "🏆 Dobavljači" });
-        Tabs.Add(new TabViewModelBase { Title = "⏰ Rokovi" });
-        Tabs.Add(new KatalogViewModel(catalog, supplierService, shadeService));
+        Tabs.Add(pocetna);
+        Tabs.Add(materijali);
+        Tabs.Add(magacin);
+        Tabs.Add(nabavka);
+        Tabs.Add(izvestaji);
 
-        SelectedTab = Tabs.FirstOrDefault();
+        SelectedTab = pocetna;
         _ = InitializeAsync(catalog);
     }
 
@@ -76,12 +82,8 @@ public partial class MainViewModel : ObservableObject
     {
         var folder = await _backup.CreateBackupAsync();
         if (folder != null)
-        {
             StatusText = $"✓ Backup napravljen: {System.IO.Path.GetFileName(folder)}";
-        }
         else
-        {
             StatusText = "Greška: Backup nije napravljen.";
-        }
     }
 }

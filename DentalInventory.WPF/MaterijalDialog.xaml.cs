@@ -13,6 +13,7 @@ public partial class MaterijalDialog : Window
         InitializeComponent();
         cmbGrupa.ItemsSource = grupe;
         if (grupe.Any()) cmbGrupa.SelectedIndex = 0;
+        if (cmbGrupa.SelectedItem is MaterialGroup grupa) txtJedinica.Text = grupa.DefaultUnit;
     }
 
     private void BtnSacuvaj_Click(object sender, RoutedEventArgs e)

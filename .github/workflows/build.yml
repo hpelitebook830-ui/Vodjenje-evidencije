@@ -1,10 +1,10 @@
-name: Build and package DentalInventory 5.0
+name: Build and package DentalInventory 5.1
 
 on:
   push:
     branches:
       - main
-      - feature/dentalinventory-5.0
+      - feature/dentalinventory-5.1
   pull_request:
     branches:
       - main
@@ -32,7 +32,7 @@ jobs:
 
       - name: Package application
         shell: pwsh
-        run: Compress-Archive -Path ./publish/* -DestinationPath ./DentalInventory-5.0-win-x64.zip -Force
+        run: Compress-Archive -Path ./publish/* -DestinationPath ./DentalInventory-5.1-win-x64.zip -Force
 
       - name: Upload test build
         uses: actions/upload-artifact@v4

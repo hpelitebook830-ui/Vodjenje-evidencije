@@ -4,7 +4,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:DentalInventory.Application.ViewModels;assembly=DentalInventory.Application"
         xmlns:componentModel="clr-namespace:System.ComponentModel;assembly=WindowsBase"
-        Title="DentalInventory 5.0 – Stomatološka ordinacija"
+        Title="DentalInventory 5.1 – Stomatološka ordinacija"
         Height="860" Width="1440" MinHeight="700" MinWidth="1100"
         WindowStartupLocation="CenterScreen"
         Background="#F3F6FA">
@@ -118,6 +118,24 @@
             <Setter Property="Foreground" Value="#546E7A"/>
             <Setter Property="Margin" Value="0,0,0,5"/>
         </Style>
+
+        <!-- Glavne oblasti: pet jasnih stavki u navigaciji, povezani ekrani su grupisani unutar oblasti. -->
+        <DataTemplate DataType="{x:Type vm:MainSectionViewModel}">
+            <Border Background="White" CornerRadius="5" BorderBrush="#DCE3EA" BorderThickness="1" Padding="12">
+                <TabControl ItemsSource="{Binding Pages}"
+                            SelectedItem="{Binding SelectedPage}"
+                            TabStripPlacement="Top"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Padding="0">
+                    <TabControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" Margin="8,4"/>
+                        </DataTemplate>
+                    </TabControl.ItemTemplate>
+                </TabControl>
+            </Border>
+        </DataTemplate>
 
         <!-- Matrica Cena -->
         <DataTemplate DataType="{x:Type vm:MatricaCenaViewModel}">
