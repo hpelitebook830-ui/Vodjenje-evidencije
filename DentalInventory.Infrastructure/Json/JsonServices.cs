@@ -204,7 +204,7 @@ public sealed class JsonSupplierService : ISupplierService
     public JsonSupplierService(AppPaths paths)
     {
         _paths = paths;
-        var file = Path.Combine(paths.DataDir, "dobavljaci.json");
+        var file = paths.SuppliersFile;
         _suppliers = JsonStore.Load(file, new List<SupplierColumn>());
         if (_suppliers.Count == 0)
         {
@@ -229,7 +229,7 @@ public sealed class JsonSupplierService : ISupplierService
         {
             var s = new SupplierColumn { Name = name, SortOrder = _suppliers.Count + 1 };
             _suppliers.Add(s);
-            JsonStore.SaveAtomic(Path.Combine(_paths.DataDir, "dobavljaci.json"), _suppliers);
+            JsonStore.SaveAtomic(_paths.SuppliersFile, _suppliers);
             return Task.FromResult(s);
         }
     }
@@ -240,7 +240,7 @@ public sealed class JsonSupplierService : ISupplierService
         {
             var idx = _suppliers.FindIndex(s => s.Id == supplier.Id);
             if (idx >= 0) _suppliers[idx] = supplier;
-            JsonStore.SaveAtomic(Path.Combine(_paths.DataDir, "dobavljaci.json"), _suppliers);
+            JsonStore.SaveAtomic(_paths.SuppliersFile, _suppliers);
             return Task.CompletedTask;
         }
     }
@@ -250,7 +250,7 @@ public sealed class JsonSupplierService : ISupplierService
         lock (_lock)
         {
             _suppliers.RemoveAll(s => s.Id == id);
-            JsonStore.SaveAtomic(Path.Combine(_paths.DataDir, "dobavljaci.json"), _suppliers);
+            JsonStore.SaveAtomic(_paths.SuppliersFile, _suppliers);
             return Task.CompletedTask;
         }
     }
