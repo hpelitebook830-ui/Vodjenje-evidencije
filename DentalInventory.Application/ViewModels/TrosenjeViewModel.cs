@@ -38,6 +38,8 @@ public partial class TrosenjeViewModel : TabViewModelBase
         _ = InitializeAsync();
     }
 
+    public override Task RefreshAsync() => InitializeAsync();
+
     private async Task InitializeAsync()
     {
         var groups = await _catalog.GetGroupsAsync();
