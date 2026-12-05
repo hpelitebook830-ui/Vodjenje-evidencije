@@ -32,7 +32,7 @@ public partial class MainViewModel : ObservableObject
         var prijemVm = new PrijemRobeViewModel(inventory, orders);
         var trosenjeVm = new TrosenjeViewModel(catalog, inventory, shadeService);
         var katalogVm = new KatalogViewModel(catalog, supplierService, shadeService);
-        var nabavkaVm = new NabavkaViewModel(catalog, inventory, receiptArchive, shadeService, orders);
+        var nabavkaVm = new NabavkaViewModel(catalog, inventory, receiptArchive, shadeService, orders, supplierService);
         var istorijaVm = new IstorijaViewModel(inventory);
 
         var pocetna = new MainSectionViewModel("🏠 Početna", stanjeVm);

@@ -289,7 +289,10 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition Width="*"/><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                             <TextBlock Text="Dobavljač" VerticalAlignment="Center" FontWeight="SemiBold"/>
-                            <TextBox Grid.Column="1" Text="{Binding Dobavljac, UpdateSourceTrigger=PropertyChanged}" Margin="5" Padding="7"/>
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding Suppliers}" DisplayMemberPath="Name"
+                                      Text="{Binding Dobavljac, UpdateSourceTrigger=PropertyChanged}"
+                                      IsEditable="True" IsTextSearchEnabled="True" TextSearch.TextPath="Name"
+                                      MaxDropDownHeight="220" Margin="5" Padding="7"/>
                             <TextBlock Grid.Column="2" Text="Materijal" VerticalAlignment="Center" FontWeight="SemiBold"/>
                             <ComboBox Grid.Column="3" ItemsSource="{Binding FilteredMaterials}" SelectedItem="{Binding SelectedMaterial}"
                                       DisplayMemberPath="DisplayName" IsEditable="True" IsTextSearchEnabled="True"
@@ -299,7 +302,7 @@
                                       DisplayMemberPath="Name" IsEnabled="{Binding PrikaziNijansu}" Margin="5" Padding="7"/>
                             <TextBlock Grid.Row="1" Grid.Column="2" Text="Količina" VerticalAlignment="Center" FontWeight="SemiBold"/>
                             <TextBox Grid.Row="1" Grid.Column="3" Text="{Binding KolicinaText, UpdateSourceTrigger=PropertyChanged}" Margin="5" Padding="7"/>
-                            <TextBlock Grid.Row="2" Text="Ukupna cena (din)" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                            <TextBlock Grid.Row="2" Text="Ukupna cena (opciono)" VerticalAlignment="Center" FontWeight="SemiBold"/>
                             <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding CenaText, UpdateSourceTrigger=PropertyChanged}" Margin="5" Padding="7"/>
                             <TextBlock Grid.Row="2" Grid.Column="2" Text="Rok trajanja" VerticalAlignment="Center" FontWeight="SemiBold"/>
                             <TextBox Grid.Row="2" Grid.Column="3" Text="{Binding RokText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Opciono: npr. 7.10.2027" Margin="5" Padding="7"/>

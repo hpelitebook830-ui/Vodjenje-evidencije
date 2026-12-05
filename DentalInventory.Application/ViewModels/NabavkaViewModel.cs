@@ -19,6 +19,7 @@ public partial class NabavkaViewModel : TabViewModelBase
     public ObservableCollection<MaterialItem> FilteredMaterials { get; } = new();
     public ObservableCollection<BasketItem> Basket { get; } = new();
     public ObservableCollection<Shade> AllShades { get; } = new();
+    public ObservableCollection<SupplierColumn> Suppliers { get; } = new();
 
     [ObservableProperty] private MaterialGroup? _selectedGroup;
     [ObservableProperty] private MaterialItem? _selectedMaterial;
@@ -35,17 +36,18 @@ public partial class NabavkaViewModel : TabViewModelBase
         IInventoryService inventory,
         IReceiptArchiveService receiptArchive,
         IShadeCatalogService shadeService,
-        IProcurementOrderService orders)
+        IProcurementOrderService orders,
+        ISupplierService supplierService)
     {
         Title = "📥 Nabavka";
         _catalog = catalog;
         _inventory = inventory;
         _receiptArchive = receiptArchive;
         _orders = orders;
-        _ = InitializeAsync(shadeService);
+        _ = InitializeAsync(shadeService, supplierService);
     }
 
-    private async Task InitializeAsync(IShadeCatalogService shadeService)
+    private async Task InitializeAsync(IShadeCatalogService shadeService, ISupplierService supplierService)
     {
         var groups = await _catalog.GetGroupsAsync();
         Groups.Clear();
@@ -57,6 +59,9 @@ public partial class NabavkaViewModel : TabViewModelBase
 
         AllShades.Clear();
         foreach (var s in await shadeService.GetShadesAsync()) AllShades.Add(s);
+
+        Suppliers.Clear();
+        foreach (var supplier in await supplierService.GetSuppliersAsync()) Suppliers.Add(supplier);
     }
 
     partial void OnSelectedGroupChanged(MaterialGroup? value)
@@ -109,9 +114,11 @@ public partial class NabavkaViewModel : TabViewModelBase
             return;
         }
 
-        if (!decimal.TryParse(CenaText.Replace(",", "."), out var cena) || cena < 0)
+        decimal cena = 0;
+        if (!string.IsNullOrWhiteSpace(CenaText)
+            && (!decimal.TryParse(CenaText.Replace(",", "."), out cena) || cena < 0))
         {
-            StatusMessage = "⚠ Cena mora biti broj.";
+            StatusMessage = "⚠ Cena mora biti broj nula ili veći.";
             return;
         }
 
