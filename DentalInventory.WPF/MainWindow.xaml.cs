@@ -10,6 +10,7 @@ namespace DentalInventory.WPF;
 
 public partial class MainWindow : Window
 {
+    private bool _sidebarExpanded = true;
     private readonly IMaterialCatalogService _catalog;
     private readonly ISupplierService _supplierService;
     private readonly IShadeCatalogService _shadeService;
@@ -31,6 +32,14 @@ public partial class MainWindow : Window
 
         var vm = new MainViewModel(_catalog, inventory, backup, receiptArchive, _supplierService, _shadeService, priceMatrixService, orders);
         DataContext = vm;
+    }
+
+    private void ToggleSidebar_Click(object sender, RoutedEventArgs e)
+    {
+        _sidebarExpanded = !_sidebarExpanded;
+        SidebarColumn.Width = _sidebarExpanded ? new GridLength(230) : new GridLength(0);
+        SidebarToggleButton.Content = _sidebarExpanded ? "‹" : "›";
+        SidebarToggleButton.ToolTip = _sidebarExpanded ? "Skupi bočni meni" : "Proširi bočni meni";
     }
 
     private void PretragaMaterijala_TextChanged(object sender, TextChangedEventArgs e)

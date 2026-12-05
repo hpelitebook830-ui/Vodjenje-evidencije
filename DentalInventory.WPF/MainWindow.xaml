@@ -4,7 +4,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:DentalInventory.Application.ViewModels;assembly=DentalInventory.Application"
         xmlns:componentModel="clr-namespace:System.ComponentModel;assembly=WindowsBase"
-        Title="DentalInventory 5.1 – Stomatološka ordinacija"
+        Title="DentalInventory 5.3 – Stomatološka ordinacija"
         Height="860" Width="1440" MinHeight="700" MinWidth="1100"
         WindowStartupLocation="CenterScreen"
         Background="#F3F6FA">
@@ -106,6 +106,11 @@
             <Setter Property="Margin" Value="0,0,10,0"/>
             <Setter Property="MinWidth" Value="150"/>
         </Style>
+        <Style x:Key="DashboardCardBlue" TargetType="Border" BasedOn="{StaticResource DashboardCard}"><Setter Property="Background" Value="#EAF3FC"/></Style>
+        <Style x:Key="DashboardCardGreen" TargetType="Border" BasedOn="{StaticResource DashboardCard}"><Setter Property="Background" Value="#EAF5EE"/></Style>
+        <Style x:Key="DashboardCardRed" TargetType="Border" BasedOn="{StaticResource DashboardCard}"><Setter Property="Background" Value="#FCEEEE"/></Style>
+        <Style x:Key="DashboardCardOrange" TargetType="Border" BasedOn="{StaticResource DashboardCard}"><Setter Property="Background" Value="#FFF3E5"/></Style>
+        <Style x:Key="DashboardCardPurple" TargetType="Border" BasedOn="{StaticResource DashboardCard}"><Setter Property="Background" Value="#F2EDFA"/></Style>
 
         <Style x:Key="DashboardNumber" TargetType="TextBlock">
             <Setter Property="FontSize" Value="28"/>
@@ -421,31 +426,31 @@
                     <TextBlock Text="📦 Magacin i stanje zaliha" FontSize="20" FontWeight="Bold" Foreground="#1B6CA8" Margin="0,0,0,15"/>
 
                     <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,15">
-                        <Border Style="{StaticResource DashboardCard}">
+                        <Border Style="{StaticResource DashboardCardBlue}">
                             <StackPanel>
                                 <TextBlock Text="Ukupno materijala" Style="{StaticResource DashboardLabel}"/>
                                 <TextBlock Text="{Binding UkupnoMaterijala}" Style="{StaticResource DashboardNumber}"/>
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource DashboardCard}">
+                        <Border Style="{StaticResource DashboardCardGreen}">
                             <StackPanel>
                                 <TextBlock Text="Dovoljno na zalihama" Style="{StaticResource DashboardLabel}" Foreground="#2E7D32"/>
                                 <TextBlock Text="{Binding DovoljnoNaZalihama}" Style="{StaticResource DashboardNumber}" Foreground="#2E7D32"/>
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource DashboardCard}">
+                        <Border Style="{StaticResource DashboardCardRed}">
                             <StackPanel>
                                 <TextBlock Text="Nedovoljno na zalihama" Style="{StaticResource DashboardLabel}" Foreground="#C62828"/>
                                 <TextBlock Text="{Binding NedovoljnoNaZalihama}" Style="{StaticResource DashboardNumber}" Foreground="#C62828"/>
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource DashboardCard}">
+                        <Border Style="{StaticResource DashboardCardOrange}">
                             <StackPanel>
                                 <TextBlock Text="U toku narudžbina" Style="{StaticResource DashboardLabel}"/>
                                 <TextBlock Text="{Binding UTokuNarudzbi}" Style="{StaticResource DashboardNumber}"/>
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource DashboardCard}">
+                        <Border Style="{StaticResource DashboardCardPurple}">
                             <StackPanel>
                                 <TextBlock Text="Poslednji prijem" Style="{StaticResource DashboardLabel}"/>
                                 <TextBlock Text="{Binding PoslednjaNarudzbina}" FontSize="16" FontWeight="Bold" Foreground="#1F3A60" Margin="0,5,0,0"/>
@@ -792,22 +797,70 @@
             <RowDefinition Height="40"/>
         </Grid.RowDefinitions>
 
-        <TabControl Grid.Row="0" ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}"
-                    TabStripPlacement="Left" Background="#FFFFFF" BorderThickness="0"
-                    Padding="10" ItemContainerStyle="{StaticResource MainNavigationTabStyle}">
-            <TabControl.Resources>
-                <Style TargetType="{x:Type TabPanel}">
-                    <Setter Property="Background" Value="#172D47"/>
-                    <Setter Property="Margin" Value="0"/>
-                </Style>
-            </TabControl.Resources>
-            <TabControl.ItemTemplate>
-                <DataTemplate>
-                    <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
-                               TextWrapping="Wrap" MaxWidth="158"/>
-                </DataTemplate>
-            </TabControl.ItemTemplate>
-        </TabControl>
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="SidebarColumn" Width="230"/>
+                <ColumnDefinition Width="34"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Background="#172D47" Padding="8">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="DENTAL INVENTORY" Foreground="#D7E6F5"
+                               FontSize="11" FontWeight="Bold" Margin="10,12,8,16"/>
+                    <ListBox ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}"
+                             Background="Transparent" BorderThickness="0"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Margin" Value="2,4"/>
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="ItemBorder" Background="Transparent" CornerRadius="8"
+                                                    BorderBrush="Transparent" BorderThickness="2">
+                                                <ContentPresenter/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="ItemBorder" Property="BorderBrush" Value="#FFFFFF"/>
+                                                </Trigger>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="ItemBorder" Property="Opacity" Value="0.88"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border x:Name="NavTile" Background="#EAF3FC" CornerRadius="6" Padding="12,13">
+                                    <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
+                                               Foreground="#20364D" TextWrapping="Wrap"/>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Title}" Value="🏠 Početna"><Setter TargetName="NavTile" Property="Background" Value="#E5F0FF"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding Title}" Value="📋 Materijali"><Setter TargetName="NavTile" Property="Background" Value="#E9F5EF"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding Title}" Value="📦 Magacin"><Setter TargetName="NavTile" Property="Background" Value="#FFF1DF"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding Title}" Value="🛒 Nabavka"><Setter TargetName="NavTile" Property="Background" Value="#F2ECFA"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding Title}" Value="📊 Izveštaji"><Setter TargetName="NavTile" Property="Background" Value="#FCECEE"/></DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+            <Button x:Name="SidebarToggleButton" Grid.Column="1" Content="‹"
+                    Click="ToggleSidebar_Click" Width="28" Height="44"
+                    VerticalAlignment="Top" HorizontalAlignment="Center"
+                    Margin="2,12,2,0" FontSize="20" FontWeight="Bold"
+                    Background="#DCE7F2" Foreground="#1F3A60"
+                    BorderThickness="0" Cursor="Hand" ToolTip="Skupi bočni meni"/>
+            <ContentControl Grid.Column="2" Content="{Binding SelectedTab}" Margin="10,10,12,10"/>
+        </Grid>
 
         <Border Grid.Row="1" Background="{StaticResource HeaderBrush}" Padding="10,0">
             <Grid>

@@ -48,7 +48,9 @@ public partial class PrijemRobeViewModel : TabViewModelBase
     {
         Items.Clear();
         var orders = await _orders.GetOrdersAsync();
-        foreach (var order in orders.Where(o => o.Status != "Zatvorena"))
+        // Preostala količina je merodavna za prijem. Ne skrivamo stavku samo zato
+        // što je status narudžbine eventualno ostao pogrešno označen kao "Zatvorena".
+        foreach (var order in orders)
         foreach (var line in order.Lines.Where(l => l.RemainingQty > 0))
         {
             Items.Add(new PrijemStavkaVm
@@ -67,7 +69,11 @@ public partial class PrijemRobeViewModel : TabViewModelBase
                 UnitPrice = line.UnitPrice
             });
         }
-        StatusMessage = $"Učitano {Items.Count} stavki iz otvorenih narudžbina.";
+
+        var ordersWithRemaining = orders.Count(o => o.Lines.Any(l => l.RemainingQty > 0));
+        StatusMessage = Items.Count == 0
+            ? $"Nema stavki za prijem. Sačuvanih narudžbina: {orders.Count}; narudžbina sa preostalom količinom: {ordersWithRemaining}."
+            : $"Učitano {Items.Count} stavki za prijem iz {ordersWithRemaining} narudžbina.";
     }
 
     [RelayCommand]
