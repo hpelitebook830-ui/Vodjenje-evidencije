@@ -1,10 +1,11 @@
-name: Build and package DentalInventory 5.1
+name: Build and package DentalInventory 5.2
 
 on:
   push:
     branches:
       - main
       - feature/dentalinventory-5.1
+      - feature/dentalinventory-5.2
   pull_request:
     branches:
       - main
@@ -32,12 +33,12 @@ jobs:
 
       - name: Package application
         shell: pwsh
-        run: Compress-Archive -Path ./publish/* -DestinationPath ./DentalInventory-5.1-win-x64.zip -Force
+        run: Compress-Archive -Path ./publish/* -DestinationPath ./DentalInventory-5.2-win-x64.zip -Force
 
       - name: Upload test build
         uses: actions/upload-artifact@v4
         with:
-          name: DentalInventory-5.1-win-x64
-          path: ./DentalInventory-5.1-win-x64.zip
+          name: DentalInventory-5.2-win-x64
+          path: ./DentalInventory-5.2-win-x64.zip
           if-no-files-found: error
           retention-days: 14
