@@ -4,10 +4,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:DentalInventory.Application.ViewModels;assembly=DentalInventory.Application"
         xmlns:componentModel="clr-namespace:System.ComponentModel;assembly=WindowsBase"
-        Title="🦷 Stomatološka ordinacija" 
-        Height="700" Width="1100" 
+        Title="DentalInventory 5.0 – Stomatološka ordinacija"
+        Height="860" Width="1440" MinHeight="700" MinWidth="1100"
         WindowStartupLocation="CenterScreen"
-        Background="#F5F7FA">
+        Background="#F3F6FA">
     <Window.Resources>
         <SolidColorBrush x:Key="HeaderBrush" Color="#1F3A60"/>
         <SolidColorBrush x:Key="PrimaryBrush" Color="#1B6CA8"/>
@@ -60,6 +60,41 @@
                     <Setter Property="BorderBrush" Value="#7FBF7F"/>
                 </DataTrigger>
             </Style.Triggers>
+        </Style>
+
+        <Style x:Key="MainNavigationTabStyle" TargetType="TabItem">
+            <Setter Property="Width" Value="190"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="14,12"/>
+            <Setter Property="Margin" Value="8,3,8,3"/>
+            <Setter Property="Foreground" Value="#D8E2EF"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="NavBorder" Background="{TemplateBinding Background}"
+                                CornerRadius="7" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter ContentSource="Header"
+                                              HorizontalAlignment="Left"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="NavBorder" Property="Background" Value="#28517C"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="NavBorder" Property="Background" Value="#203E60"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style x:Key="DashboardCard" TargetType="Border">
@@ -769,10 +804,19 @@
             <RowDefinition Height="40"/>
         </Grid.RowDefinitions>
 
-        <TabControl Grid.Row="0" ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}" Background="#F5F7FA" BorderThickness="0" Padding="10">
+        <TabControl Grid.Row="0" ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}"
+                    TabStripPlacement="Left" Background="#FFFFFF" BorderThickness="0"
+                    Padding="10" ItemContainerStyle="{StaticResource MainNavigationTabStyle}">
+            <TabControl.Resources>
+                <Style TargetType="{x:Type TabPanel}">
+                    <Setter Property="Background" Value="#172D47"/>
+                    <Setter Property="Margin" Value="0"/>
+                </Style>
+            </TabControl.Resources>
             <TabControl.ItemTemplate>
                 <DataTemplate>
-                    <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Padding="10,5"/>
+                    <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
+                               TextWrapping="Wrap" MaxWidth="158"/>
                 </DataTemplate>
             </TabControl.ItemTemplate>
         </TabControl>
