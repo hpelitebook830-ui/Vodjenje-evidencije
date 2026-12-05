@@ -29,7 +29,7 @@ public partial class PrijemRobeViewModel : TabViewModelBase
     private readonly IInventoryService _inventory;
     private readonly IProcurementOrderService _orders;
     public ObservableCollection<PrijemStavkaVm> Items { get; } = new();
-    [ObservableProperty] private string _statusMessage = "Klikni 'Osveži' da učitaš otvorene narudžbine.";
+    [ObservableProperty] private string _statusMessage = "Otvorene narudžbine se automatski učitavaju.";
     [ObservableProperty] private bool _isPosting;
 
     public PrijemRobeViewModel(IInventoryService inventory, IProcurementOrderService orders)
@@ -38,6 +38,8 @@ public partial class PrijemRobeViewModel : TabViewModelBase
         _inventory = inventory;
         _orders = orders;
     }
+
+    public override Task RefreshAsync() => IsPosting ? Task.CompletedTask : LoadItemsAsync();
 
     [RelayCommand]
     private async Task OsveziAsync() => await LoadItemsAsync();
