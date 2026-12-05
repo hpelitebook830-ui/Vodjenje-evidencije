@@ -1,0 +1,205 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using DentalInventory.Application.Abstractions;
+using DentalInventory.Application.Seed;
+using DentalInventory.Domain;
+
+namespace DentalInventory.Application.ViewModels;
+
+public partial class NabavkaViewModel : TabViewModelBase
+{
+    private readonly IMaterialCatalogService _catalog;
+    private readonly IInventoryService _inventory;
+    private readonly IReceiptArchiveService _receiptArchive;
+    private readonly IProcurementOrderService _orders;
+
+    public ObservableCollection<MaterialGroup> Groups { get; } = new();
+    public ObservableCollection<MaterialItem> FilteredMaterials { get; } = new();
+    public ObservableCollection<BasketItem> Basket { get; } = new();
+    public ObservableCollection<Shade> AllShades { get; } = new();
+
+    [ObservableProperty] private MaterialGroup? _selectedGroup;
+    [ObservableProperty] private MaterialItem? _selectedMaterial;
+    [ObservableProperty] private Shade? _selectedShade;
+    [ObservableProperty] private string _dobavljac = string.Empty;
+    [ObservableProperty] private string _kolicinaText = string.Empty;
+    [ObservableProperty] private string _cenaText = string.Empty;
+    [ObservableProperty] private string _rokText = string.Empty;
+    [ObservableProperty] private string _statusMessage = string.Empty;
+    [ObservableProperty] private bool _prikaziNijansu;
+
+    public NabavkaViewModel(
+        IMaterialCatalogService catalog,
+        IInventoryService inventory,
+        IReceiptArchiveService receiptArchive,
+        IShadeCatalogService shadeService,
+        IProcurementOrderService orders)
+    {
+        Title = "📥 Nabavka";
+        _catalog = catalog;
+        _inventory = inventory;
+        _receiptArchive = receiptArchive;
+        _orders = orders;
+        _ = InitializeAsync(shadeService);
+    }
+
+    private async Task InitializeAsync(IShadeCatalogService shadeService)
+    {
+        var groups = await _catalog.GetGroupsAsync();
+        Groups.Clear();
+        foreach (var g in groups) Groups.Add(g);
+
+        AllShades.Clear();
+        foreach (var s in await shadeService.GetShadesAsync()) AllShades.Add(s);
+    }
+
+    partial void OnSelectedGroupChanged(MaterialGroup? value)
+    {
+        FilteredMaterials.Clear();
+        SelectedMaterial = null;
+        SelectedShade = null;
+        PrikaziNijansu = false;
+
+        if (value != null)
+        {
+            var materials = _catalog.GetMaterialsForGroupAsync(value.Id).Result;
+            foreach (var m in materials) FilteredMaterials.Add(m);
+        }
+    }
+
+    partial void OnSelectedMaterialChanged(MaterialItem? value)
+    {
+        if (value != null)
+        {
+            var group = Groups.FirstOrDefault(g => g.Id == value.GroupId);
+            PrikaziNijansu = group != null && SeedData.GroupsWithShades.Contains(group.Name);
+        }
+        else
+        {
+            PrikaziNijansu = false;
+            SelectedShade = null;
+        }
+    }
+
+    [RelayCommand]
+    private async Task DodajUKorpuAsync()
+    {
+        StatusMessage = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(Dobavljac))
+        {
+            StatusMessage = "⚠ Unesite dobavljača.";
+            return;
+        }
+        if (SelectedGroup == null)
+        {
+            StatusMessage = "⚠ Izaberite grupu.";
+            return;
+        }
+        if (SelectedMaterial == null)
+        {
+            StatusMessage = "⚠ Izaberite materijal.";
+            return;
+        }
+
+        if (!decimal.TryParse(KolicinaText.Replace(",", "."), out var kolicina) || kolicina <= 0)
+        {
+            StatusMessage = "⚠ Količina mora biti broj veći od 0.";
+            return;
+        }
+
+        if (!decimal.TryParse(CenaText.Replace(",", "."), out var cena) || cena < 0)
+        {
+            StatusMessage = "⚠ Cena mora biti broj.";
+            return;
+        }
+
+        // ISPRAVLJENO: Prihvata format Dan.Mesec.Godina (npr. 7.10.2027 ili 07.10.2027)
+        string parsedRok = string.Empty;
+        if (!string.IsNullOrWhiteSpace(RokText))
+        {
+            var formats = new[] { "d.M.yyyy", "dd.MM.yyyy", "yyyy-MM-dd" };
+            if (DateTime.TryParseExact(RokText.Trim(), formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var datum))
+            {
+                parsedRok = datum.ToString("yyyy-MM-dd");
+            }
+            else
+            {
+                StatusMessage = "⚠ Datum roka mora biti u formatu Dan.Mesec.Godina (npr. 7.10.2027) ili GGGG-MM-DD.";
+                return;
+            }
+        }
+
+        var stavka = new StockTransaction
+        {
+            Tip = TransactionType.Ulaz,
+            Datum = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
+            Dobavljac = Dobavljac.Trim(),
+            Kategorija = SelectedGroup.Name,
+            Materijal = SelectedMaterial.Name,
+            Nijansa = SelectedShade?.Name ?? string.Empty,
+            Jedinica = SelectedMaterial.Unit,
+            Kolicina = kolicina,
+            Cena = cena,
+            CenaPoJedinici = kolicina > 0 ? Math.Round(cena / kolicina, 2) : 0,
+            RokTrajanja = parsedRok
+        };
+
+        Basket.Add(new BasketItem { MaterialId = SelectedMaterial.Id, Draft = stavka });
+        StatusMessage = $"✓ Dodato: {stavka.Materijal} ({stavka.Kolicina} {stavka.Jedinica})";
+
+        KolicinaText = string.Empty;
+        CenaText = string.Empty;
+        RokText = string.Empty;
+        SelectedMaterial = null;
+        SelectedShade = null;
+    }
+
+    [RelayCommand]
+    private async Task SacuvajKorpuAsync()
+    {
+        if (Basket.Count == 0)
+        {
+            StatusMessage = "⚠ Korpa je prazna.";
+            return;
+        }
+
+        var materials = await _catalog.GetMaterialsAsync();
+        var grouped = Basket.GroupBy(b => b.Draft.Dobavljac).ToList();
+        foreach (var group in grouped)
+        {
+            var order = new PurchaseOrder
+            {
+                OrderNumber = $"N-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..4].ToUpperInvariant()}",
+                SupplierName = group.Key,
+                CreatedAt = DateTime.Now,
+                Status = "Otvorena",
+                Lines = group.Select(b => new PurchaseOrderLine
+                {
+                    MaterialId = b.MaterialId != Guid.Empty ? b.MaterialId : materials.FirstOrDefault(m => m.Name == b.Draft.Materijal && m.GroupName == b.Draft.Kategorija)?.Id ?? Guid.Empty,
+                    Category = b.Draft.Kategorija,
+                    MaterialName = b.Draft.Materijal,
+                    Shade = b.Draft.Nijansa,
+                    Unit = b.Draft.Jedinica,
+                    OrderedQty = b.Draft.Kolicina,
+                    UnitPrice = b.Draft.CenaPoJedinici,
+                    ExpiryDate = b.Draft.RokTrajanja
+                }).ToList()
+            };
+            await _orders.AddOrderAsync(order);
+        }
+
+        StatusMessage = $"✅ Kreirano {grouped.Count} narudžbina sa {Basket.Count} stavki. Zalihe će se promeniti tek pri prijemu robe.";
+        Basket.Clear();
+    }
+
+    [RelayCommand]
+    private void IsprazniKorpu()
+    {
+        if (Basket.Count == 0) return;
+        Basket.Clear();
+        StatusMessage = "✓ Korpa ispražnjena.";
+    }
+}

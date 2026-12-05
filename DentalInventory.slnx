@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="DentalInventory.Application/DentalInventory.Application.csproj" />
+  <Project Path="DentalInventory.Domain/DentalInventory.Domain.csproj" />
+  <Project Path="DentalInventory.Infrastructure/DentalInventory.Infrastructure.csproj" />
+  <Project Path="DentalInventory.WPF/DentalInventory.WPF.csproj" />
+</Solution>

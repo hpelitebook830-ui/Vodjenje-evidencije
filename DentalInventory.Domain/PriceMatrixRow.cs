@@ -1,0 +1,17 @@
+namespace DentalInventory.Domain;
+
+public sealed class PriceMatrixRow
+{
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public Guid? GroupId { get; set; }
+    public Guid? MaterialId { get; set; }
+    public Dictionary<Guid, SupplierOfferCell> Offers { get; } = new();
+}
+
+public sealed class SupplierOfferCell
+{
+    public Guid RowId { get; init; }
+    public Guid SupplierId { get; init; }
+    public decimal? Price { get; set; }
+    public bool IsSelected { get; set; }
+}

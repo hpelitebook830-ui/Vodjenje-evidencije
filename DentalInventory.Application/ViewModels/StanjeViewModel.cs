@@ -1,0 +1,198 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using DentalInventory.Application.Abstractions;
+using DentalInventory.Domain;
+
+namespace DentalInventory.Application.ViewModels;
+
+public partial class StockItemVm : ObservableObject
+{
+    public Guid MaterialId { get; init; }
+    public string Grupa { get; init; } = "";
+    public string Materijal { get; init; } = "";
+    public string Nijansa { get; init; } = "";
+    public string Jedinica { get; init; } = "";
+    public decimal TrenutnoStanje { get; init; }
+    public decimal MinimalnaKolicina { get; init; }
+    public decimal VecNaruceno { get; init; }
+    public decimal ProsecnaDnevnaPotrosnja { get; init; }
+    public decimal CiljnaZaliha { get; init; }
+    public decimal PredlogZaNabavku { get; init; }
+    public string StatusText => TrenutnoStanje < MinimalnaKolicina ? "❌ Nedovoljno" : "✅ Dovoljno";
+    public bool IsNedovoljno => TrenutnoStanje < MinimalnaKolicina;
+    public string DisplayName => string.IsNullOrWhiteSpace(Nijansa) ? Materijal : $"{Materijal} – {Nijansa} ({Jedinica})";
+}
+
+public class ActivityVm
+{
+    public string Datum { get; init; } = "";
+    public string Tip { get; init; } = "";
+    public string Opis { get; init; } = "";
+    public string Kolicina { get; init; } = "";
+    public string Ikona => Tip == "ulaz" ? "📥" : "📤";
+}
+
+public class WarningVm
+{
+    public Guid MaterialId { get; init; }
+    public string Materijal { get; init; } = "";
+    public string Nijansa { get; init; } = "";
+    public string Poruka { get; init; } = "";
+    public decimal PredlogZaNabavku { get; init; }
+    public string Jedinica { get; init; } = "";
+}
+
+public partial class StanjeViewModel : TabViewModelBase
+{
+    private readonly IInventoryService _inventory;
+    private readonly IMaterialCatalogService _catalog;
+    private readonly IProcurementOrderService _orders;
+
+    public ObservableCollection<StockItemVm> Items { get; } = new();
+    public ObservableCollection<ActivityVm> Activities { get; } = new();
+    public ObservableCollection<WarningVm> Warnings { get; } = new();
+
+    [ObservableProperty] private int _ukupnoMaterijala;
+    [ObservableProperty] private int _dovoljnoNaZalihama;
+    [ObservableProperty] private int _nedovoljnoNaZalihama;
+    [ObservableProperty] private int _uTokuNarudzbi;
+    [ObservableProperty] private string _poslednjaNarudzbina = "—";
+
+    [ObservableProperty] private bool _prikaziSamoNedovoljne;
+
+    // NOVO: događaj za dodavanje u korpu
+    public event Action<Guid, string, string, decimal, string>? DodajUNarudzbinuRequested;
+
+    public StanjeViewModel(IInventoryService inventory, IMaterialCatalogService catalog, IProcurementOrderService orders)
+    {
+        Title = "📦 Stanje";
+        _inventory = inventory;
+        _catalog = catalog;
+        _orders = orders;
+        _ = LoadDataAsync();
+    }
+
+    [RelayCommand]
+    private async Task OsveziAsync()
+    {
+        await LoadDataAsync();
+    }
+
+    [RelayCommand]
+    private void PrikaziSamoNedovoljneToggle()
+    {
+        PrikaziSamoNedovoljne = !PrikaziSamoNedovoljne;
+        _ = LoadDataAsync();
+    }
+
+    [RelayCommand]
+    private void DodajUNarudzbinu(WarningVm warning)
+    {
+        DodajUNarudzbinuRequested?.Invoke(warning.MaterialId, warning.Materijal, warning.Nijansa, warning.PredlogZaNabavku, warning.Jedinica);
+    }
+
+    private async Task LoadDataAsync()
+    {
+        var groups = await _catalog.GetGroupsAsync();
+        var materials = await _catalog.GetMaterialsAsync();
+        var transactions = await _inventory.GetTransactionsAsync();
+        var orders = await _orders.GetOrdersAsync();
+        var pendingByMaterial = orders.Where(o => o.Status != "Zatvorena")
+            .SelectMany(o => o.Lines).Where(l => l.RemainingQty > 0)
+            .GroupBy(l => (Category: l.Category, Material: l.MaterialName, Shade: l.Shade ?? string.Empty))
+            .ToDictionary(g => g.Key, g => g.Sum(l => l.RemainingQty));
+
+        var groupDict = groups.ToDictionary(g => g.Id, g => g.Name);
+
+        Items.Clear();
+        Activities.Clear();
+        Warnings.Clear();
+
+        int dovoljno = 0, nedovoljno = 0;
+
+        foreach (var mat in materials)
+        {
+            var grupa = groupDict.TryGetValue(mat.GroupId, out var gn) ? gn : "Nepoznato";
+            
+            var shade = mat.Shade ?? string.Empty;
+            var stanje = await _inventory.GetStockOnHandAsync(mat.Name, shade);
+            decimal minKolicina = mat.MinStockLevel;
+            var key = (Category: grupa, Material: mat.Name, Shade: shade);
+            decimal naruceno = pendingByMaterial.GetValueOrDefault(key, 0m);
+            var periodStart = DateTime.Today.AddDays(-90);
+            decimal potroseno = transactions
+                .Where(t => t.Tip == TransactionType.Izlaz && t.Materijal == mat.Name && (t.Nijansa ?? "") == shade)
+                .Where(t => DateTime.TryParse(t.Datum, out var dt) && dt >= periodStart && dt <= DateTime.Now)
+                .Sum(t => t.Kolicina);
+            // Stabilan prosek za poslednjih 90 dana; bez naglog skoka zbog jedne nedavne potrošnje.
+            decimal prosecnaDnevnaPotrosnja = potroseno / 90m;
+            decimal target = Math.Max(minKolicina,
+                prosecnaDnevnaPotrosnja * (Math.Max(0, mat.LeadTimeDays) + Math.Max(0, mat.CoverageDays) + Math.Max(0, mat.SafetyReserveDays))
+                + Math.Max(0, mat.ManualSafetyReserveQty));
+            bool isNedovoljno = stanje < minKolicina;
+
+            if (isNedovoljno) nedovoljno++;
+            else dovoljno++;
+
+            decimal predlog = Math.Max(0, target - stanje - naruceno);
+            if (PrikaziSamoNedovoljne && predlog <= 0) continue;
+
+            Items.Add(new StockItemVm
+            {
+                MaterialId = mat.Id,
+                Grupa = grupa,
+                Materijal = mat.Name,
+                Nijansa = mat.Shade ?? "",
+                Jedinica = mat.Unit,
+                TrenutnoStanje = stanje,
+                MinimalnaKolicina = minKolicina,
+                VecNaruceno = naruceno,
+                ProsecnaDnevnaPotrosnja = prosecnaDnevnaPotrosnja,
+                CiljnaZaliha = target,
+                PredlogZaNabavku = predlog
+            });
+
+            if (predlog > 0)
+            {
+                Warnings.Add(new WarningVm
+                {
+                    MaterialId = mat.Id,
+                    Materijal = mat.Name,
+                    Nijansa = mat.Shade ?? "",
+                    Jedinica = mat.Unit,
+                    PredlogZaNabavku = predlog,
+                    Poruka = $"{mat.Name} – stanje {stanje}, naručeno {naruceno}, ciljna zaliha {target}. Predlog: {predlog} {mat.Unit}."
+                });
+            }
+        }
+
+        var sorted = Items.OrderBy(i => i.Grupa).ThenBy(i => i.Materijal).ToList();
+        Items.Clear();
+        foreach (var i in sorted) Items.Add(i);
+
+        UkupnoMaterijala = materials.Count;
+        DovoljnoNaZalihama = dovoljno;
+        NedovoljnoNaZalihama = nedovoljno;
+
+        var recent = transactions.Take(5).ToList();
+        foreach (var t in recent)
+        {
+            Activities.Add(new ActivityVm
+            {
+                Datum = t.Datum.Length >= 10 ? t.Datum[..10] : t.Datum,
+                Tip = t.Tip == TransactionType.Ulaz ? "ulaz" : "izlaz",
+                Opis = $"{t.Materijal} {(string.IsNullOrEmpty(t.Nijansa) ? "" : "– " + t.Nijansa)} " +
+                       $"{(string.IsNullOrEmpty(t.Dobavljac) ? "" : "– " + t.Dobavljac)}",
+                Kolicina = $"{t.Kolicina} {t.Jedinica}"
+            });
+        }
+
+        var lastUlaz = transactions.FirstOrDefault(t => t.Tip == TransactionType.Ulaz);
+        PoslednjaNarudzbina = lastUlaz != null && lastUlaz.Datum.Length >= 10
+            ? lastUlaz.Datum[..10]
+            : "—";
+
+        UTokuNarudzbi = orders.Count(o => o.Status != "Zatvorena");
+    }
+}

@@ -1,0 +1,28 @@
+NABAVKA v4.1 — izmene u izvornoj verziji
+
+1. Pametni predlog nabavke
+   - Prosečna dnevna potrošnja računa se iz izlaza u poslednjih 90 dana.
+   - Ciljna zaliha = maksimum(minimalna zaliha, dnevna potrošnja × (rok isporuke + dani pokrića + dani rezerve) + ručna rezerva).
+   - Predlog za naručivanje umanjuje se za trenutno stanje i preostale količine u otvorenim narudžbinama.
+
+2. Parametri po materijalu
+   - Rok isporuke (podrazumevano 5 dana).
+   - Dani pokrića (podrazumevano 15 dana).
+   - Dani sigurnosne rezerve (podrazumevano 5 dana).
+   - Ručna sigurnosna rezerva u količini (podrazumevano 0).
+   - Postojeći katalog ostaje kompatibilan; nedostajuća polja dobijaju podrazumevane vrednosti.
+
+3. Narudžbine i prijem
+   - Čuvanje korpe kreira trajnu narudžbinu u data/narudzbine.json.
+   - Narudžbina više ne povećava stanje magacina.
+   - Prijem robe prikazuje otvorene i delimično primljene narudžbine.
+   - Pri prijemu se knjiži samo stvarno primljena količina; delimičan prijem ostavlja ostatak narudžbine otvorenim.
+
+4. Ispravke
+   - Stanje zaliha računa se za konkretnu nijansu, umesto da se uvek prosleđuje prazna nijansa.
+   - Dashboard prikazuje količine koje su već naručene i broj otvorenih narudžbina.
+
+Napomena za proveru:
+   - U ovom okruženju nije instaliran .NET SDK, pa kompilacija i pokretanje WPF aplikacije nisu mogli biti izvršeni.
+   - XAML i projektne XML datoteke proverene su XML parserom.
+   - Pre prve upotrebe napraviti backup postojeće data fascikle.

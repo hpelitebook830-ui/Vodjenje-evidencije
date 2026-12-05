@@ -1,0 +1,344 @@
+using System.Collections.ObjectModel;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using DentalInventory.Application.Abstractions;
+using DentalInventory.Application.Seed;
+using DentalInventory.Domain;
+
+namespace DentalInventory.Application.ViewModels;
+
+public partial class CenaCelija : ObservableObject
+{
+    public Guid SupplierId { get; init; }
+    [ObservableProperty] private decimal? _cena;
+    [ObservableProperty] private bool _izabrano;
+    [ObservableProperty] private bool _najboljaCena;
+    public MatricaRed Parent { get; init; } = null!;
+
+    partial void OnCenaChanged(decimal? value) => Parent?.OsveziCene();
+}
+
+public partial class MatricaRed : ObservableObject
+{
+    public Guid Id { get; } = Guid.NewGuid();
+
+    [ObservableProperty] private MaterialGroup? _grupa;
+    [ObservableProperty] private MaterialItem? _materijal;
+    [ObservableProperty] private Shade? _selektovanaNijansa;
+    [ObservableProperty] private bool _isParanRed;
+    [ObservableProperty] private bool _prikaziNijansu;
+
+    public ObservableCollection<MaterialItem> FiltriraniMaterijali { get; } = new();
+    public ObservableCollection<Shade> DostupneNijanse { get; } = new();
+    public ObservableCollection<CenaCelija> Celije { get; } = new();
+    public MatricaCenaViewModel Parent { get; init; } = null!;
+
+    private bool _isUpdating;
+
+    partial void OnGrupaChanged(MaterialGroup? value)
+    {
+        OsveziFiltriraneMaterijale();
+        if (Materijal != null && Materijal.GroupId != value?.Id)
+        {
+            Materijal = null;
+            SelektovanaNijansa = null;
+        }
+        OsveziNijanse(value);
+    }
+
+    private void OsveziNijanse(MaterialGroup? grupa)
+    {
+        DostupneNijanse.Clear();
+        SelektovanaNijansa = null;
+        PrikaziNijansu = false;
+
+        if (grupa == null || Parent == null) return;
+
+        if (SeedData.GroupsWithShades.Contains(grupa.Name))
+        {
+            PrikaziNijansu = true;
+            foreach (var nijansa in Parent.AllShades)
+            {
+                DostupneNijanse.Add(nijansa);
+            }
+        }
+    }
+
+    public void OsveziFiltriraneMaterijale()
+    {
+        FiltriraniMaterijali.Clear();
+        if (Parent == null || Grupa == null) return;
+        foreach (var mat in Parent.AllMaterials.Where(m => m.GroupId == Grupa.Id))
+        {
+            FiltriraniMaterijali.Add(mat);
+        }
+    }
+
+    public void OsveziCene()
+    {
+        if (_isUpdating) return;
+        _isUpdating = true;
+        try
+        {
+            var validne = Celije.Where(c => c.Cena > 0).ToList();
+            foreach (var c in Celije) c.NajboljaCena = false;
+            if (validne.Count == 0) return;
+            var min = validne.Min(c => c.Cena!.Value);
+            foreach (var c in validne.Where(c => c.Cena!.Value == min)) c.NajboljaCena = true;
+        }
+        finally { _isUpdating = false; }
+    }
+}
+
+public partial class SupplierHeaderVm : ObservableObject
+{
+    public SupplierColumn Supplier { get; }
+    public MatricaCenaViewModel Parent { get; }
+
+    [ObservableProperty] private string _name;
+
+    public SupplierHeaderVm(SupplierColumn supplier, MatricaCenaViewModel parent)
+    {
+        Supplier = supplier;
+        Parent = parent;
+        _name = supplier.Name;
+    }
+
+    partial void OnNameChanged(string value) => Supplier.Name = value;
+
+    [RelayCommand]
+    private void Obrisi() => Parent.ObrisiDobavljaca(Supplier);
+}
+
+public partial class MatricaCenaViewModel : TabViewModelBase
+{
+    private readonly IMaterialCatalogService _catalog;
+    private readonly ISupplierService _supplierService;
+    private readonly IShadeCatalogService _shadeService;
+    private readonly IPriceMatrixService _priceMatrixService;
+
+    private readonly Guid _matrixId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private bool _isLoading;
+
+    public ObservableCollection<MaterialGroup> Groups { get; } = new();
+    public ObservableCollection<MaterialItem> AllMaterials { get; } = new();
+    public ObservableCollection<Shade> AllShades { get; } = new();
+    public ObservableCollection<SupplierHeaderVm> Suppliers { get; } = new();
+    public ObservableCollection<MatricaRed> Redovi { get; } = new();
+
+    [ObservableProperty] private string _noviDobavljacText = string.Empty;
+
+    public MatricaCenaViewModel(
+        IMaterialCatalogService catalog,
+        ISupplierService supplierService,
+        IShadeCatalogService shadeService,
+        IPriceMatrixService priceMatrixService)
+    {
+        Title = "📊 Matrica cena";
+        _catalog = catalog;
+        _supplierService = supplierService;
+        _shadeService = shadeService;
+        _priceMatrixService = priceMatrixService;
+        _ = InitAsync();
+    }
+
+    private async Task InitAsync()
+    {
+        try
+        {
+            _isLoading = true;
+            
+            Groups.Clear();
+            foreach (var g in await _catalog.GetGroupsAsync()) Groups.Add(g);
+
+            AllMaterials.Clear();
+            foreach (var m in await _catalog.GetMaterialsAsync()) AllMaterials.Add(m);
+
+            AllShades.Clear();
+            foreach (var s in await _shadeService.GetShadesAsync()) AllShades.Add(s);
+
+            var (savedRows, savedSuppliers) = await _priceMatrixService.LoadDraftAsync(_matrixId);
+            
+            if (savedSuppliers != null && savedSuppliers.Count > 0)
+            {
+                Suppliers.Clear();
+                foreach (var s in savedSuppliers) Suppliers.Add(new SupplierHeaderVm(s, this));
+            }
+            else
+            {
+                Suppliers.Clear();
+                foreach (var s in await _supplierService.GetSuppliersAsync()) Suppliers.Add(new SupplierHeaderVm(s, this));
+            }
+
+            Redovi.Clear();
+            if (savedRows != null && savedRows.Count > 0)
+            {
+                foreach (var row in savedRows)
+                {
+                    var red = new MatricaRed { Parent = this, Grupa = Groups.FirstOrDefault(g => g.Id == row.GroupId) };
+                    if (row.MaterialId.HasValue)
+                    {
+                        red.Materijal = AllMaterials.FirstOrDefault(m => m.Id == row.MaterialId.Value);
+                    }
+                    red.IsParanRed = Redovi.Count % 2 == 1;
+                    Redovi.Add(red);
+                    red.OsveziFiltriraneMaterijale();
+                    PopuniCelijeZaRed(red);
+                    foreach (var cell in row.Offers.Values)
+                    {
+                        var targetCell = red.Celije.FirstOrDefault(c => c.SupplierId == cell.SupplierId);
+                        if (targetCell != null)
+                        {
+                            targetCell.Cena = cell.Price;
+                            targetCell.Izabrano = cell.IsSelected;
+                        }
+                    }
+                }
+            }
+            else
+            {
+                for (int i = 0; i < 10; i++) DodajRed();
+            }
+            
+            foreach (var r in Redovi) r.OsveziFiltriraneMaterijale();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Greška: {ex.Message}");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_isLoading) return;
+        
+        var rows = new List<PriceMatrixRow>();
+        foreach (var r in Redovi)
+        {
+            var row = new PriceMatrixRow
+            {
+                GroupId = r.Grupa?.Id,
+                MaterialId = r.Materijal?.Id
+            };
+            
+            foreach (var c in r.Celije)
+            {
+                row.Offers[c.SupplierId] = new SupplierOfferCell
+                {
+                    RowId = r.Id,
+                    SupplierId = c.SupplierId,
+                    Price = c.Cena,
+                    IsSelected = c.Izabrano
+                };
+            }
+            
+            rows.Add(row);
+        }
+
+        var suppliers = Suppliers.Select(s => s.Supplier).ToList();
+        await _priceMatrixService.SaveDraftAsync(_matrixId, rows, suppliers);
+    }
+
+    [RelayCommand]
+    private async Task DodajDobavljacaAsync()
+    {
+        var ime = string.IsNullOrWhiteSpace(NoviDobavljacText) ? $"Dobavljač {Suppliers.Count + 1}" : NoviDobavljacText.Trim();
+        var novi = await _supplierService.AddSupplierAsync(ime);
+        Suppliers.Add(new SupplierHeaderVm(novi, this));
+        OsveziCelije();
+        NoviDobavljacText = string.Empty;
+        await SaveAsync();
+    }
+
+    [RelayCommand]
+    private async Task DodajRedAsync()
+    {
+        var red = new MatricaRed { Parent = this };
+        if (Redovi.Count > 0) red.Grupa = Redovi.Last().Grupa;
+        red.IsParanRed = Redovi.Count % 2 == 1;
+        Redovi.Add(red);
+        red.OsveziFiltriraneMaterijale();
+        PopuniCelijeZaRed(red);
+        await SaveAsync();
+    }
+
+    public void DodajRed()
+    {
+        var red = new MatricaRed { Parent = this };
+        if (Redovi.Count > 0) red.Grupa = Redovi.Last().Grupa;
+        red.IsParanRed = Redovi.Count % 2 == 1;
+        Redovi.Add(red);
+        red.OsveziFiltriraneMaterijale();
+        PopuniCelijeZaRed(red);
+        _ = SaveAsync();
+    }
+
+    public void ObrisiDobavljaca(SupplierColumn supplier)
+    {
+        var header = Suppliers.FirstOrDefault(h => h.Supplier.Id == supplier.Id);
+        if (header != null) Suppliers.Remove(header);
+        OsveziCelije();
+        _ = SaveAsync();
+    }
+
+    private void OsveziCelije()
+    {
+        foreach (var red in Redovi) PopuniCelijeZaRed(red);
+    }
+
+    private void PopuniCelijeZaRed(MatricaRed red)
+    {
+        for (int i = red.Celije.Count - 1; i >= 0; i--)
+        {
+            if (!Suppliers.Any(s => s.Supplier.Id == red.Celije[i].SupplierId)) red.Celije.RemoveAt(i);
+        }
+        foreach (var s in Suppliers)
+        {
+            if (!red.Celije.Any(c => c.SupplierId == s.Supplier.Id))
+                red.Celije.Add(new CenaCelija { SupplierId = s.Supplier.Id, Parent = red });
+        }
+    }
+
+    public async Task DodajStavkuIzUpozorenjaAsync(Guid materialId, string materialName, string shade, decimal kolicina, string jedinica)
+    {
+        var prazanRed = Redovi.FirstOrDefault(r => r.Materijal == null);
+        if (prazanRed == null)
+        {
+            DodajRed();
+            prazanRed = Redovi.Last();
+        }
+
+        var mat = AllMaterials.FirstOrDefault(m => m.Name == materialName);
+        if (mat != null)
+        {
+            var grupa = Groups.FirstOrDefault(g => g.Id == mat.GroupId);
+            if (grupa != null)
+            {
+                prazanRed.Grupa = grupa;
+                prazanRed.Materijal = mat;
+            }
+        }
+
+        if (!string.IsNullOrEmpty(shade))
+        {
+            var nijansa = AllShades.FirstOrDefault(s => s.Name == shade);
+            if (nijansa != null)
+            {
+                prazanRed.SelektovanaNijansa = nijansa;
+            }
+        }
+        
+        await SaveAsync();
+    }
+
+    [RelayCommand]
+    private async Task SacuvajMatricuAsync()
+    {
+        await SaveAsync();
+    }
+}
