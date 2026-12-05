@@ -37,7 +37,7 @@ jobs:
       - name: Upload test build
         uses: actions/upload-artifact@v4
         with:
-          name: DentalInventory-5.0-win-x64
-          path: ./DentalInventory-5.0-win-x64.zip
+          name: DentalInventory-5.1-win-x64
+          path: ./DentalInventory-5.1-win-x64.zip
           if-no-files-found: error
           retention-days: 14
