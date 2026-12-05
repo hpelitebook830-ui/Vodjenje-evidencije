@@ -599,14 +599,14 @@
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Grid.Row="0" Grid.Column="0">
                                                 <TextBlock Text="{Binding MaterialName}" FontSize="16" FontWeight="Bold" Foreground="#172D47"/>
-                                                <TextBlock Text="{Binding Shade, StringFormat=Nijansa: {0}}" Foreground="#607080" Margin="0,2,0,0"/>
+                                                <TextBlock Text="{Binding Shade, StringFormat='Nijansa: {0}'}" Foreground="#607080" Margin="0,2,0,0"/>
                                             </StackPanel>
                                             <CheckBox Grid.Row="0" Grid.Column="1" Content="Primiti" IsChecked="{Binding IsIncluded, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" Margin="12,0,0,0"/>
-                                            <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding OrderNumber, StringFormat=Narudžbina: {0}}" Foreground="#1B6CA8" FontWeight="SemiBold" Margin="0,8,0,2"/>
-                                            <TextBlock Grid.Row="2" Grid.Column="0" Text="{Binding SupplierName, StringFormat=Dobavljač: {0}}" Foreground="#607080" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding OrderNumber, StringFormat='Narudžbina: {0}'}" Foreground="#1B6CA8" FontWeight="SemiBold" Margin="0,8,0,2"/>
+                                            <TextBlock Grid.Row="2" Grid.Column="0" Text="{Binding SupplierName, StringFormat='Dobavljač: {0}'}" Foreground="#607080" VerticalAlignment="Center"/>
                                             <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                                 <StackPanel Margin="0,0,12,0">
-                                                    <TextBlock Text="{Binding RemainingQty, StringFormat=Preostalo: {0:0.##}}" FontSize="11" Foreground="#607080"/>
+                                                    <TextBlock Text="{Binding RemainingQty, StringFormat='Preostalo: {0:0.##}'}" FontSize="11" Foreground="#607080"/>
                                                     <TextBlock Text="{Binding Unit}" FontSize="11" Foreground="#607080"/>
                                                 </StackPanel>
                                                 <StackPanel>
