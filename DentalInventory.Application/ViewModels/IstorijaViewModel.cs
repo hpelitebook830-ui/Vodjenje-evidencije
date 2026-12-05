@@ -17,6 +17,8 @@ public partial class IstorijaViewModel : TabViewModelBase
     [ObservableProperty] private int _ukupnoStavki;
     [ObservableProperty] private decimal _ukupnaVrednost;
 
+    partial void OnFilterTextChanged(string value) => _ = LoadDataAsync();
+
     public IstorijaViewModel(IInventoryService inventory)
     {
         Title = "📜 Istorija";

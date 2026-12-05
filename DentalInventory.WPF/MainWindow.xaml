@@ -373,7 +373,6 @@
                     <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
                         <TextBlock Text="🔍 Pretraga:" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,5,0"/>
                         <TextBox Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}" Width="200" Padding="5" Margin="0,0,10,0"/>
-                        <Button Content="🔄 Osveži" Command="{Binding OsveziCommand}" Background="#1B6CA8" Foreground="White" Padding="10,5" BorderThickness="0"/>
                     </StackPanel>
 
                     <TextBlock Grid.Row="2" Text="{Binding StatusMessage}" Foreground="#546E7A" FontWeight="SemiBold" Margin="0,0,0,10"/>
@@ -445,7 +444,7 @@
                         </Border>
                         <Border Style="{StaticResource DashboardCard}">
                             <StackPanel>
-                                <TextBlock Text="Poslednja narudžbina" Style="{StaticResource DashboardLabel}"/>
+                                <TextBlock Text="Poslednji prijem" Style="{StaticResource DashboardLabel}"/>
                                 <TextBlock Text="{Binding PoslednjaNarudzbina}" FontSize="16" FontWeight="Bold" Foreground="#1F3A60" Margin="0,5,0,0"/>
                             </StackPanel>
                         </Border>

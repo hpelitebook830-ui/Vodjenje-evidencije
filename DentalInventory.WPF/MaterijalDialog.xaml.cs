@@ -16,6 +16,12 @@ public partial class MaterijalDialog : Window
         if (cmbGrupa.SelectedItem is MaterialGroup grupa) txtJedinica.Text = grupa.DefaultUnit;
     }
 
+    private void CmbGrupa_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (cmbGrupa.SelectedItem is MaterialGroup grupa)
+            txtJedinica.Text = grupa.DefaultUnit;
+    }
+
     private void BtnSacuvaj_Click(object sender, RoutedEventArgs e)
     {
         if (string.IsNullOrWhiteSpace(txtNaziv.Text))

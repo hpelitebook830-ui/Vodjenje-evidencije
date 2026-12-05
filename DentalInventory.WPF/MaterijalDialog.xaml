@@ -21,7 +21,7 @@
 
         <TextBlock Grid.Row="2" Text="Grupa" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,5"/>
         <ComboBox x:Name="cmbGrupa" Grid.Row="3" FontSize="14" Padding="7" Margin="0,0,0,12"
-                  DisplayMemberPath="Name"/>
+                  DisplayMemberPath="Name" SelectionChanged="CmbGrupa_SelectionChanged"/>
 
         <Grid Grid.Row="4" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
