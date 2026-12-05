@@ -14,6 +14,8 @@ public partial class NabavkaViewModel : TabViewModelBase
     private readonly IInventoryService _inventory;
     private readonly IReceiptArchiveService _receiptArchive;
     private readonly IProcurementOrderService _orders;
+    private readonly IShadeCatalogService _shadeService;
+    private readonly ISupplierService _supplierService;
 
     public ObservableCollection<MaterialGroup> Groups { get; } = new();
     public ObservableCollection<MaterialItem> FilteredMaterials { get; } = new();
@@ -44,10 +46,14 @@ public partial class NabavkaViewModel : TabViewModelBase
         _inventory = inventory;
         _receiptArchive = receiptArchive;
         _orders = orders;
-        _ = InitializeAsync(shadeService, supplierService);
+        _shadeService = shadeService;
+        _supplierService = supplierService;
+        _ = InitializeAsync();
     }
 
-    private async Task InitializeAsync(IShadeCatalogService shadeService, ISupplierService supplierService)
+    public override Task RefreshAsync() => InitializeAsync();
+
+    private async Task InitializeAsync()
     {
         var groups = await _catalog.GetGroupsAsync();
         Groups.Clear();
@@ -58,10 +64,10 @@ public partial class NabavkaViewModel : TabViewModelBase
             FilteredMaterials.Add(material);
 
         AllShades.Clear();
-        foreach (var s in await shadeService.GetShadesAsync()) AllShades.Add(s);
+        foreach (var s in await _shadeService.GetShadesAsync()) AllShades.Add(s);
 
         Suppliers.Clear();
-        foreach (var supplier in await supplierService.GetSuppliersAsync()) Suppliers.Add(supplier);
+        foreach (var supplier in await _supplierService.GetSuppliersAsync()) Suppliers.Add(supplier);
     }
 
     partial void OnSelectedGroupChanged(MaterialGroup? value)
