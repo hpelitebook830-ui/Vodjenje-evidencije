@@ -73,6 +73,8 @@ public partial class StanjeViewModel : TabViewModelBase
         _ = LoadDataAsync();
     }
 
+    public override Task RefreshAsync() => LoadDataAsync();
+
     [RelayCommand]
     private async Task OsveziAsync()
     {
