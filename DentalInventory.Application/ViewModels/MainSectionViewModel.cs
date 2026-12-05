@@ -13,6 +13,13 @@ public partial class MainSectionViewModel : TabViewModelBase
     [ObservableProperty]
     private TabViewModelBase? _selectedPage;
 
+    partial void OnSelectedPageChanged(TabViewModelBase? value)
+    {
+        if (value != null) _ = value.RefreshAsync();
+    }
+
+    public override Task RefreshAsync() => SelectedPage?.RefreshAsync() ?? Task.CompletedTask;
+
     public MainSectionViewModel(string title, params TabViewModelBase[] pages)
     {
         Title = title;
