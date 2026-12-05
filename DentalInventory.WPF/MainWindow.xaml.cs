@@ -13,6 +13,7 @@ public partial class MainWindow : Window
     private readonly IMaterialCatalogService _catalog;
     private readonly ISupplierService _supplierService;
     private readonly IShadeCatalogService _shadeService;
+    private string _materialSearchText = string.Empty;
 
     public MainWindow()
     {
@@ -34,13 +35,14 @@ public partial class MainWindow : Window
 
     private void PretragaMaterijala_TextChanged(object sender, TextChangedEventArgs e)
     {
-        if (DgMaterijali?.Resources["MaterialsView"] is CollectionViewSource view)
+        _materialSearchText = (sender as TextBox)?.Text?.Trim() ?? string.Empty;
+        if (sender is FrameworkElement element && element.FindResource("MaterialsView") is CollectionViewSource view)
             view.View?.Refresh();
     }
 
     private void MaterialsView_Filter(object sender, FilterEventArgs e)
     {
-        var query = txtPretragaMaterijala?.Text?.Trim();
+        var query = _materialSearchText;
         if (string.IsNullOrWhiteSpace(query))
         {
             e.Accepted = true;
