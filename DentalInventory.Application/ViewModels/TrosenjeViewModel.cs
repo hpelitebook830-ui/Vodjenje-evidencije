@@ -44,6 +44,10 @@ public partial class TrosenjeViewModel : TabViewModelBase
         Groups.Clear();
         foreach (var g in groups) Groups.Add(g);
 
+        FilteredMaterials.Clear();
+        foreach (var material in await _catalog.GetMaterialsAsync())
+            FilteredMaterials.Add(material);
+
         AllShades.Clear();
         foreach (var s in await _shadeService.GetShadesAsync()) AllShades.Add(s);
     }
@@ -102,7 +106,6 @@ public partial class TrosenjeViewModel : TabViewModelBase
     {
         StatusMessage = string.Empty;
 
-        if (SelectedGroup == null) { StatusMessage = "⚠ Izaberite grupu."; return; }
         if (SelectedMaterial == null) { StatusMessage = "⚠ Izaberite materijal."; return; }
 
         if (!decimal.TryParse(KolicinaText.Replace(",", "."), out var kolicina) || kolicina <= 0)
@@ -124,7 +127,7 @@ public partial class TrosenjeViewModel : TabViewModelBase
         {
             Tip = TransactionType.Izlaz,
             Datum = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
-            Kategorija = SelectedGroup.Name,
+            Kategorija = Groups.FirstOrDefault(g => g.Id == SelectedMaterial.GroupId)?.Name ?? string.Empty,
             Materijal = SelectedMaterial.Name,
             Nijansa = shade,
             Jedinica = SelectedMaterial.Unit,
