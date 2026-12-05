@@ -26,6 +26,8 @@ public partial class IstorijaViewModel : TabViewModelBase
         _ = LoadDataAsync();
     }
 
+    public override Task RefreshAsync() => LoadDataAsync();
+
     [RelayCommand]
     private async Task OsveziAsync()
     {
