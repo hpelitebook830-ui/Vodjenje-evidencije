@@ -1,11 +1,13 @@
 namespace DentalInventory.Infrastructure.Json;
 
 /// <summary>
-/// Centralizovane putanje aplikacije. Sve JSON evidencije i arhive definišu se na jednom mestu.
+/// Putanje podataka aplikacije. Podaci se čuvaju u korisničkom profilu,
+/// tako da ostaju dostupni i kada se nova verzija raspakuje u drugi folder.
 /// </summary>
 public sealed class AppPaths
 {
     public string BaseDir { get; }
+    public string StorageDir { get; }
     public string DataDir { get; }
     public string TransactionsFile { get; }
     public string GroupsFile { get; }
@@ -20,7 +22,29 @@ public sealed class AppPaths
     public AppPaths(string? baseDir = null)
     {
         BaseDir = baseDir ?? AppContext.BaseDirectory;
-        DataDir = Path.Combine(BaseDir, "data");
+        StorageDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "DentalInventory");
+        DataDir = Path.Combine(StorageDir, "data");
+
+        // Jednokratna migracija iz starog rasporeda (data folder pored EXE fajla).
+        // Postojeći podaci se nikada ne prepisuju podacima iz starog foldera.
+        var legacyDataDir = Path.Combine(BaseDir, "data");
+        if (!string.Equals(
+                Path.GetFullPath(legacyDataDir),
+                Path.GetFullPath(DataDir),
+                StringComparison.OrdinalIgnoreCase)
+            && Directory.Exists(legacyDataDir))
+        {
+            Directory.CreateDirectory(DataDir);
+            foreach (var sourceFile in Directory.GetFiles(legacyDataDir, "*.json"))
+            {
+                var destinationFile = Path.Combine(DataDir, Path.GetFileName(sourceFile));
+                if (!File.Exists(destinationFile))
+                    File.Copy(sourceFile, destinationFile);
+            }
+        }
+
         TransactionsFile = Path.Combine(DataDir, "stomatoloske_nabavke.json");
         GroupsFile = Path.Combine(DataDir, "kategorije.json");
         CatalogFile = Path.Combine(DataDir, "katalog.json");
@@ -28,8 +52,8 @@ public sealed class AppPaths
         SuppliersFile = Path.Combine(DataDir, "dobavljaci.json");
         PriceMatrixFile = Path.Combine(DataDir, "cene_matrica.json");
         OrdersFile = Path.Combine(DataDir, "narudzbine.json");
-        BackupDir = Path.Combine(BaseDir, "backup");
-        RacuniDir = Path.Combine(BaseDir, "racuni");
+        BackupDir = Path.Combine(StorageDir, "backup");
+        RacuniDir = Path.Combine(StorageDir, "racuni");
 
         Directory.CreateDirectory(DataDir);
         Directory.CreateDirectory(BackupDir);
