@@ -15,6 +15,11 @@ public partial class MainViewModel : ObservableObject
 
     public ObservableCollection<TabViewModelBase> Tabs { get; } = new();
 
+    partial void OnSelectedTabChanged(TabViewModelBase? value)
+    {
+        if (value != null) _ = value.RefreshAsync();
+    }
+
     public MainViewModel(
         IMaterialCatalogService catalog,
         IInventoryService inventory,
