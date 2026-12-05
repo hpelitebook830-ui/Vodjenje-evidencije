@@ -1,4 +1,4 @@
-name: Build DentalInventory
+name: Build and package DentalInventory 5.0
 
 on:
   push:
@@ -26,3 +26,18 @@ jobs:
 
       - name: Build
         run: dotnet build DentalInventory.slnx --configuration Release --no-restore
+
+      - name: Publish Windows x64 application
+        run: dotnet publish DentalInventory.WPF/DentalInventory.WPF.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output ./publish
+
+      - name: Package application
+        shell: pwsh
+        run: Compress-Archive -Path ./publish/* -DestinationPath ./DentalInventory-5.0-win-x64.zip -Force
+
+      - name: Upload test build
+        uses: actions/upload-artifact@v4
+        with:
+          name: DentalInventory-5.0-win-x64
+          path: ./DentalInventory-5.0-win-x64.zip
+          if-no-files-found: error
+          retention-days: 14
