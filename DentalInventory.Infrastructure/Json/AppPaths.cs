@@ -1,7 +1,7 @@
 namespace DentalInventory.Infrastructure.Json;
 
 /// <summary>
-/// Sve putanje na jednom mestu — ekvivalent Python globala BASE, FAJL, KAT_FAJL, itd.
+/// Centralizovane putanje aplikacije. Sve JSON evidencije i arhive definišu se na jednom mestu.
 /// </summary>
 public sealed class AppPaths
 {
@@ -11,6 +11,7 @@ public sealed class AppPaths
     public string GroupsFile { get; }
     public string CatalogFile { get; }
     public string ShadesFile { get; }
+    public string SuppliersFile { get; }
     public string PriceMatrixFile { get; }
     public string OrdersFile { get; }
     public string BackupDir { get; }
@@ -24,6 +25,7 @@ public sealed class AppPaths
         GroupsFile = Path.Combine(DataDir, "kategorije.json");
         CatalogFile = Path.Combine(DataDir, "katalog.json");
         ShadesFile = Path.Combine(DataDir, "nijanse.json");
+        SuppliersFile = Path.Combine(DataDir, "dobavljaci.json");
         PriceMatrixFile = Path.Combine(DataDir, "cene_matrica.json");
         OrdersFile = Path.Combine(DataDir, "narudzbine.json");
         BackupDir = Path.Combine(BaseDir, "backup");
