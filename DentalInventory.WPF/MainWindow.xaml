@@ -649,13 +649,17 @@
 
                         <TabItem Header="Materijali">
                             <Grid Margin="10">
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <DataGrid x:Name="DgMaterijali" SelectedItem="{Binding SelectedMaterial}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" Height="400">
+                                <TextBox x:Name="txtPretragaMaterijala" Grid.Row="0" Grid.Column="0" TextChanged="PretragaMaterijala_TextChanged"
+                                         Margin="0,0,10,8" Padding="8" FontSize="13"
+                                         ToolTip="Pretraži materijale po nazivu ili grupi"/>
+                                <DataGrid Grid.Row="1" x:Name="DgMaterijali" SelectedItem="{Binding SelectedMaterial}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" Height="400">
                                     <DataGrid.Resources>
-                                        <CollectionViewSource x:Key="MaterialsView" Source="{Binding Materials}">
+                                        <CollectionViewSource x:Key="MaterialsView" Source="{Binding Materials}" Filter="MaterialsView_Filter">
                                             <CollectionViewSource.GroupDescriptions>
                                                 <PropertyGroupDescription PropertyName="GroupName"/>
                                             </CollectionViewSource.GroupDescriptions>

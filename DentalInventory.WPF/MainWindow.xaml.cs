@@ -1,4 +1,7 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using DentalInventory.Domain;
 using DentalInventory.Application.Abstractions;
 using DentalInventory.Application.ViewModels;
 using DentalInventory.Infrastructure.Json;
@@ -27,6 +30,31 @@ public partial class MainWindow : Window
 
         var vm = new MainViewModel(_catalog, inventory, backup, receiptArchive, _supplierService, _shadeService, priceMatrixService, orders);
         DataContext = vm;
+    }
+
+    private void PretragaMaterijala_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (DgMaterijali?.Resources["MaterialsView"] is CollectionViewSource view)
+            view.View?.Refresh();
+    }
+
+    private void MaterialsView_Filter(object sender, FilterEventArgs e)
+    {
+        var query = txtPretragaMaterijala?.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            e.Accepted = true;
+            return;
+        }
+
+        if (e.Item is MaterialItem material)
+        {
+            e.Accepted = material.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+                || material.GroupName.Contains(query, StringComparison.CurrentCultureIgnoreCase);
+            return;
+        }
+
+        e.Accepted = false;
     }
 
     private KatalogViewModel? GetKatalog()
