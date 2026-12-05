@@ -39,6 +39,8 @@ public partial class KatalogViewModel : TabViewModelBase
         await LoadAllAsync();
     }
 
+    public override Task RefreshAsync() => LoadAllAsync();
+
     public async Task LoadAllAsync()
     {
         Groups.Clear();
