@@ -23,7 +23,8 @@ public sealed class JsonBackupService : IBackupService
             var files = new[]
             {
                 _paths.TransactionsFile, _paths.GroupsFile, _paths.CatalogFile,
-                _paths.ShadesFile, _paths.PriceMatrixFile
+                _paths.ShadesFile, _paths.SuppliersFile, _paths.PriceMatrixFile,
+                _paths.OrdersFile
             }.Where(File.Exists).ToArray();
 
             if (files.Length == 0) return Task.FromResult<string?>(null);
@@ -35,9 +36,14 @@ public sealed class JsonBackupService : IBackupService
             foreach (var f in files)
                 File.Copy(f, Path.Combine(folder, Path.GetFileName(f)), overwrite: true);
 
-            // SPISAK_RACUNA.txt (kao Python)
+            // Računi su deo poslovne evidencije i moraju biti uključeni u kompletnu rezervnu kopiju.
             if (Directory.Exists(_paths.RacuniDir))
             {
+                var receiptBackupDir = Path.Combine(folder, "racuni");
+                Directory.CreateDirectory(receiptBackupDir);
+                foreach (var receipt in Directory.GetFiles(_paths.RacuniDir))
+                    File.Copy(receipt, Path.Combine(receiptBackupDir, Path.GetFileName(receipt)), overwrite: true);
+
                 var racuni = Directory.GetFiles(_paths.RacuniDir)
                     .Select(Path.GetFileName)
                     .OrderBy(x => x)
