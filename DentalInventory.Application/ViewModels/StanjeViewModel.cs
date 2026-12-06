@@ -19,8 +19,17 @@ public partial class StockItemVm : ObservableObject
     public decimal ProsecnaDnevnaPotrosnja { get; init; }
     public decimal CiljnaZaliha { get; init; }
     public decimal PredlogZaNabavku { get; init; }
-    public string StatusText => TrenutnoStanje < MinimalnaKolicina ? "❌ Nedovoljno" : "✅ Dovoljno";
-    public bool IsNedovoljno => TrenutnoStanje < MinimalnaKolicina;
+    public string StatusText => MinimalnaKolicina <= 0
+        ? "⚪ Bez minimuma"
+        : IsNedovoljno
+            ? "❌ Ispod minimuma"
+            : IsPriKraju
+                ? "⚠ Pri kraju"
+                : "✅ Dovoljno";
+    public bool IsNedovoljno => MinimalnaKolicina > 0 && TrenutnoStanje <= MinimalnaKolicina;
+    public bool IsPriKraju => MinimalnaKolicina > 0
+        && TrenutnoStanje > MinimalnaKolicina
+        && TrenutnoStanje <= MinimalnaKolicina * 1.5m;
     public string DisplayName => string.IsNullOrWhiteSpace(Nijansa) ? Materijal : $"{Materijal} – {Nijansa} ({Jedinica})";
 }
 
@@ -55,6 +64,7 @@ public partial class StanjeViewModel : TabViewModelBase
 
     [ObservableProperty] private int _ukupnoMaterijala;
     [ObservableProperty] private int _dovoljnoNaZalihama;
+    [ObservableProperty] private int _priKrajuNaZalihama;
     [ObservableProperty] private int _nedovoljnoNaZalihama;
     [ObservableProperty] private int _uTokuNarudzbi;
     [ObservableProperty] private string _poslednjaNarudzbina = "—";
@@ -111,7 +121,7 @@ public partial class StanjeViewModel : TabViewModelBase
         Activities.Clear();
         Warnings.Clear();
 
-        int dovoljno = 0, nedovoljno = 0;
+        int dovoljno = 0, priKraju = 0, nedovoljno = 0;
 
         foreach (var mat in materials)
         {
@@ -132,9 +142,11 @@ public partial class StanjeViewModel : TabViewModelBase
             decimal target = Math.Max(minKolicina,
                 prosecnaDnevnaPotrosnja * (Math.Max(0, mat.LeadTimeDays) + Math.Max(0, mat.CoverageDays) + Math.Max(0, mat.SafetyReserveDays))
                 + Math.Max(0, mat.ManualSafetyReserveQty));
-            bool isNedovoljno = stanje < minKolicina;
+            bool isNedovoljno = minKolicina > 0 && stanje <= minKolicina;
+            bool isPriKraju = minKolicina > 0 && stanje > minKolicina && stanje <= minKolicina * 1.5m;
 
             if (isNedovoljno) nedovoljno++;
+            else if (isPriKraju) priKraju++;
             else dovoljno++;
 
             decimal predlog = Math.Max(0, target - stanje - naruceno);
@@ -175,6 +187,7 @@ public partial class StanjeViewModel : TabViewModelBase
 
         UkupnoMaterijala = materials.Count;
         DovoljnoNaZalihama = dovoljno;
+        PriKrajuNaZalihama = priKraju;
         NedovoljnoNaZalihama = nedovoljno;
 
         var recent = transactions.Take(5).ToList();
