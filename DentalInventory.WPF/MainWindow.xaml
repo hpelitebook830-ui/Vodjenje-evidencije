@@ -438,6 +438,12 @@
                                 <TextBlock Text="{Binding DovoljnoNaZalihama}" Style="{StaticResource DashboardNumber}" Foreground="#2E7D32"/>
                             </StackPanel>
                         </Border>
+                        <Border Style="{StaticResource DashboardCardOrange}">
+                            <StackPanel>
+                                <TextBlock Text="Pri kraju" Style="{StaticResource DashboardLabel}" Foreground="#EF6C00"/>
+                                <TextBlock Text="{Binding PriKrajuNaZalihama}" Style="{StaticResource DashboardNumber}" Foreground="#EF6C00"/>
+                            </StackPanel>
+                        </Border>
                         <Border Style="{StaticResource DashboardCardRed}">
                             <StackPanel>
                                 <TextBlock Text="Nedovoljno na zalihama" Style="{StaticResource DashboardLabel}" Foreground="#C62828"/>
@@ -448,6 +454,12 @@
                             <StackPanel>
                                 <TextBlock Text="U toku narudžbina" Style="{StaticResource DashboardLabel}"/>
                                 <TextBlock Text="{Binding UTokuNarudzbi}" Style="{StaticResource DashboardNumber}"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource DashboardCardBlue}">
+                            <StackPanel>
+                                <TextBlock Text="Za naručivanje" Style="{StaticResource DashboardLabel}"/>
+                                <TextBlock Text="{Binding Warnings.Count}" Style="{StaticResource DashboardNumber}"/>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource DashboardCardPurple}">
@@ -481,6 +493,12 @@
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding IsNedovoljno}" Value="True">
                                                                 <Setter Property="Background" Value="#C62828"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsPriKraju}" Value="True">
+                                                                <Setter Property="Background" Value="#EF6C00"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding MinimalnaKolicina}" Value="0">
+                                                                <Setter Property="Background" Value="#78909C"/>
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
