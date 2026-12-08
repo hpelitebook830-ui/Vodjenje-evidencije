@@ -123,7 +123,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="CardBorder" Background="Transparent" CornerRadius="8" Padding="0">
+                        <Border x:Name="CardBorder" Background="Transparent" CornerRadius="8" Padding="0" BorderBrush="Transparent" BorderThickness="0">
                             <ContentPresenter/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -133,6 +133,62 @@
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="CardBorder" Property="Opacity" Value="0.72"/>
                             </Trigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=Tag}" Value="All"/>
+                                    <Condition Binding="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=DataContext.AktivniFilter}" Value="All"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="#1F3A60"/>
+                                <Setter TargetName="CardBorder" Property="BorderThickness" Value="2"/>
+                            </MultiDataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=Tag}" Value="Enough"/>
+                                    <Condition Binding="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=DataContext.AktivniFilter}" Value="Enough"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="#1F3A60"/>
+                                <Setter TargetName="CardBorder" Property="BorderThickness" Value="2"/>
+                            </MultiDataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=Tag}" Value="Near"/>
+                                    <Condition Binding="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=DataContext.AktivniFilter}" Value="Near"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="#1F3A60"/>
+                                <Setter TargetName="CardBorder" Property="BorderThickness" Value="2"/>
+                            </MultiDataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=Tag}" Value="Low"/>
+                                    <Condition Binding="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=DataContext.AktivniFilter}" Value="Low"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="#1F3A60"/>
+                                <Setter TargetName="CardBorder" Property="BorderThickness" Value="2"/>
+                            </MultiDataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=Tag}" Value="Pending"/>
+                                    <Condition Binding="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=DataContext.AktivniFilter}" Value="Pending"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="#1F3A60"/>
+                                <Setter TargetName="CardBorder" Property="BorderThickness" Value="2"/>
+                            </MultiDataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=Tag}" Value="Reorder"/>
+                                    <Condition Binding="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=DataContext.AktivniFilter}" Value="Reorder"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="#1F3A60"/>
+                                <Setter TargetName="CardBorder" Property="BorderThickness" Value="2"/>
+                            </MultiDataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=Tag}" Value="NoMinimum"/>
+                                    <Condition Binding="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=DataContext.AktivniFilter}" Value="NoMinimum"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="#1F3A60"/>
+                                <Setter TargetName="CardBorder" Property="BorderThickness" Value="2"/>
+                            </MultiDataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -453,7 +509,7 @@
                     <TextBlock Text="📦 Magacin i stanje zaliha" FontSize="20" FontWeight="Bold" Foreground="#1B6CA8" Margin="0,0,0,15"/>
 
                     <UniformGrid Grid.Row="1" Rows="1" Columns="8" Margin="0,0,0,15">
-                        <Button Style="{StaticResource DashboardCardButton}" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="All" ToolTip="Prikaži sve materijale">
+                        <Button Style="{StaticResource DashboardCardButton}" Tag="All" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="All" ToolTip="Prikaži sve materijale">
                             <Border Style="{StaticResource DashboardCardBlue}">
                                 <StackPanel>
                                     <TextBlock Text="Ukupno materijala" Style="{StaticResource DashboardLabel}" TextWrapping="Wrap"/>
@@ -461,7 +517,7 @@
                                 </StackPanel>
                             </Border>
                         </Button>
-                        <Button Style="{StaticResource DashboardCardButton}" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="Enough" ToolTip="Prikaži materijale sa dovoljnom zalihom">
+                        <Button Style="{StaticResource DashboardCardButton}" Tag="Enough" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="Enough" ToolTip="Prikaži materijale sa dovoljnom zalihom">
                             <Border Style="{StaticResource DashboardCardGreen}">
                                 <StackPanel>
                                     <TextBlock Text="Dovoljno na zalihama" Style="{StaticResource DashboardLabel}" Foreground="#2E7D32" TextWrapping="Wrap"/>
@@ -469,7 +525,7 @@
                                 </StackPanel>
                             </Border>
                         </Button>
-                        <Button Style="{StaticResource DashboardCardButton}" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="Near" ToolTip="Prikaži materijale pri kraju">
+                        <Button Style="{StaticResource DashboardCardButton}" Tag="Near" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="Near" ToolTip="Prikaži materijale pri kraju">
                             <Border Style="{StaticResource DashboardCardOrange}">
                                 <StackPanel>
                                     <TextBlock Text="Pri kraju" Style="{StaticResource DashboardLabel}" Foreground="#EF6C00"/>
@@ -477,7 +533,7 @@
                                 </StackPanel>
                             </Border>
                         </Button>
-                        <Button Style="{StaticResource DashboardCardButton}" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="Low" ToolTip="Prikaži materijale ispod minimuma">
+                        <Button Style="{StaticResource DashboardCardButton}" Tag="Low" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="Low" ToolTip="Prikaži materijale ispod minimuma">
                             <Border Style="{StaticResource DashboardCardRed}">
                                 <StackPanel>
                                     <TextBlock Text="Nedovoljno na zalihama" Style="{StaticResource DashboardLabel}" Foreground="#C62828" TextWrapping="Wrap"/>
@@ -485,7 +541,7 @@
                                 </StackPanel>
                             </Border>
                         </Button>
-                        <Button Style="{StaticResource DashboardCardButton}" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="Pending" ToolTip="Prikaži materijale koji su već naručeni">
+                        <Button Style="{StaticResource DashboardCardButton}" Tag="Pending" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="Pending" ToolTip="Prikaži materijale koji su već naručeni">
                             <Border Style="{StaticResource DashboardCardOrange}">
                                 <StackPanel>
                                     <TextBlock Text="U toku narudžbina" Style="{StaticResource DashboardLabel}" TextWrapping="Wrap"/>
@@ -493,7 +549,7 @@
                                 </StackPanel>
                             </Border>
                         </Button>
-                        <Button Style="{StaticResource DashboardCardButton}" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="Reorder" ToolTip="Prikaži materijale za naručivanje">
+                        <Button Style="{StaticResource DashboardCardButton}" Tag="Reorder" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="Reorder" ToolTip="Prikaži materijale za naručivanje">
                             <Border Style="{StaticResource DashboardCardBlue}">
                                 <StackPanel>
                                     <TextBlock Text="Za naručivanje" Style="{StaticResource DashboardLabel}" TextWrapping="Wrap"/>
@@ -501,11 +557,11 @@
                                 </StackPanel>
                             </Border>
                         </Button>
-                        <Button Style="{StaticResource DashboardCardButton}" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="NoMinimum" ToolTip="Prikaži materijale bez podešenog minimuma">
+                        <Button Style="{StaticResource DashboardCardButton}" Tag="NoMinimum" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="NoMinimum" ToolTip="Prikaži materijale bez podešenog minimuma">
                             <Border Style="{StaticResource DashboardCardPurple}">
                                 <StackPanel>
                                     <TextBlock Text="Bez minimuma" Style="{StaticResource DashboardLabel}" TextWrapping="Wrap"/>
-                                    <TextBlock Text="{Binding Items.Count, FallbackValue=0}" Style="{StaticResource DashboardNumber}"/>
+                                    <TextBlock Text="{Binding BezMinimumaCount}" Style="{StaticResource DashboardNumber}"/>
                                 </StackPanel>
                             </Border>
                         </Button>
