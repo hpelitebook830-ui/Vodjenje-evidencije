@@ -174,7 +174,7 @@ public partial class StanjeViewModel : TabViewModelBase
 
             if (isNedovoljno) nedovoljno++;
             else if (isPriKraju) priKraju++;
-            else dovoljno++;
+            else if (minKolicina > 0) dovoljno++;
 
             decimal predlog = Math.Max(0, target - stanje - naruceno);
             if (PrikaziSamoNedovoljne && predlog <= 0) continue;
