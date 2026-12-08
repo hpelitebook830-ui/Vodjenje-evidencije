@@ -68,6 +68,7 @@ public partial class StanjeViewModel : TabViewModelBase
     [ObservableProperty] private int _dovoljnoNaZalihama;
     [ObservableProperty] private int _priKrajuNaZalihama;
     [ObservableProperty] private int _nedovoljnoNaZalihama;
+    [ObservableProperty] private int _bezMinimumaCount;
     [ObservableProperty] private int _uTokuNarudzbi;
     [ObservableProperty] private string _poslednjaNarudzbina = "—";
 
@@ -214,6 +215,7 @@ public partial class StanjeViewModel : TabViewModelBase
         DovoljnoNaZalihama = dovoljno;
         PriKrajuNaZalihama = priKraju;
         NedovoljnoNaZalihama = nedovoljno;
+        BezMinimumaCount = _allItems.Count(i => i.MinimalnaKolicina <= 0);
 
         var recent = transactions.Take(5).ToList();
         foreach (var t in recent)
