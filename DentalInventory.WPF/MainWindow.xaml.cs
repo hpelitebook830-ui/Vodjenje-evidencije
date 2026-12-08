@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Controls;
 using System.Windows.Data;
 using DentalInventory.Domain;
@@ -71,8 +73,26 @@ public partial class MainWindow : Window
     private KatalogViewModel? GetKatalog()
     {
         if (DataContext is MainViewModel main)
-            return main.Tabs.OfType<KatalogViewModel>().FirstOrDefault();
+            return main.Tabs
+                .OfType<MainSectionViewModel>()
+                .SelectMany(section => section.Pages)
+                .OfType<KatalogViewModel>()
+                .FirstOrDefault();
         return null;
+    }
+
+    private void DgMaterijali_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        var element = e.OriginalSource as DependencyObject;
+        while (element != null && element is not DataGridRow)
+            element = VisualTreeHelper.GetParent(element);
+
+        if (element is DataGridRow row)
+        {
+            row.IsSelected = true;
+            DgMaterijali.SelectedItem = row.Item;
+            row.Focus();
+        }
     }
 
     private async void DodajDobavljaca_Click(object sender, RoutedEventArgs e)
