@@ -59,6 +59,8 @@ public partial class StanjeViewModel : TabViewModelBase
     private readonly IProcurementOrderService _orders;
 
     public ObservableCollection<StockItemVm> Items { get; } = new();
+    private List<StockItemVm> _allItems = new();
+    [ObservableProperty] private string _aktivniFilter = "All";
     public ObservableCollection<ActivityVm> Activities { get; } = new();
     public ObservableCollection<WarningVm> Warnings { get; } = new();
 
@@ -89,6 +91,30 @@ public partial class StanjeViewModel : TabViewModelBase
     private async Task OsveziAsync()
     {
         await LoadDataAsync();
+    }
+
+    [RelayCommand]
+    private void FiltrirajKarticom(string filter)
+    {
+        AktivniFilter = AktivniFilter == filter ? "All" : filter;
+        ApplyFilter();
+    }
+
+    private void ApplyFilter()
+    {
+        IEnumerable<StockItemVm> filtered = AktivniFilter switch
+        {
+            "Enough" => _allItems.Where(i => i.MinimalnaKolicina > 0 && !i.IsNedovoljno && !i.IsPriKraju),
+            "Near" => _allItems.Where(i => i.IsPriKraju),
+            "Low" => _allItems.Where(i => i.IsNedovoljno),
+            "NoMinimum" => _allItems.Where(i => i.MinimalnaKolicina <= 0),
+            "Pending" => _allItems.Where(i => i.VecNaruceno > 0),
+            "Reorder" => _allItems.Where(i => i.PredlogZaNabavku > 0),
+            _ => _allItems
+        };
+
+        Items.Clear();
+        foreach (var item in filtered) Items.Add(item);
     }
 
     [RelayCommand]
@@ -181,9 +207,8 @@ public partial class StanjeViewModel : TabViewModelBase
             }
         }
 
-        var sorted = Items.OrderBy(i => i.Grupa).ThenBy(i => i.Materijal).ToList();
-        Items.Clear();
-        foreach (var i in sorted) Items.Add(i);
+        _allItems = Items.OrderBy(i => i.Grupa).ThenBy(i => i.Materijal).ToList();
+        ApplyFilter();
 
         UkupnoMaterijala = materials.Count;
         DovoljnoNaZalihama = dovoljno;
