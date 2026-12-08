@@ -104,13 +104,40 @@
             <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="Padding" Value="15"/>
             <Setter Property="Margin" Value="0,0,10,0"/>
-            <Setter Property="MinWidth" Value="150"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="Padding" Value="7"/>
+            <Setter Property="Margin" Value="3,0,3,0"/>
         </Style>
         <Style x:Key="DashboardCardBlue" TargetType="Border" BasedOn="{StaticResource DashboardCard}"><Setter Property="Background" Value="#EAF3FC"/></Style>
         <Style x:Key="DashboardCardGreen" TargetType="Border" BasedOn="{StaticResource DashboardCard}"><Setter Property="Background" Value="#EAF5EE"/></Style>
         <Style x:Key="DashboardCardRed" TargetType="Border" BasedOn="{StaticResource DashboardCard}"><Setter Property="Background" Value="#FCEEEE"/></Style>
         <Style x:Key="DashboardCardOrange" TargetType="Border" BasedOn="{StaticResource DashboardCard}"><Setter Property="Background" Value="#FFF3E5"/></Style>
         <Style x:Key="DashboardCardPurple" TargetType="Border" BasedOn="{StaticResource DashboardCard}"><Setter Property="Background" Value="#F2EDFA"/></Style>
+
+        <Style x:Key="DashboardCardButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="CardBorder" Background="Transparent" CornerRadius="8" Padding="0">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="CardBorder" Property="Opacity" Value="0.88"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="CardBorder" Property="Opacity" Value="0.72"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
         <Style x:Key="DashboardNumber" TargetType="TextBlock">
             <Setter Property="FontSize" Value="28"/>
@@ -425,50 +452,70 @@
 
                     <TextBlock Text="📦 Magacin i stanje zaliha" FontSize="20" FontWeight="Bold" Foreground="#1B6CA8" Margin="0,0,0,15"/>
 
-                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,15">
-                        <Border Style="{StaticResource DashboardCardBlue}">
-                            <StackPanel>
-                                <TextBlock Text="Ukupno materijala" Style="{StaticResource DashboardLabel}"/>
-                                <TextBlock Text="{Binding UkupnoMaterijala}" Style="{StaticResource DashboardNumber}"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource DashboardCardGreen}">
-                            <StackPanel>
-                                <TextBlock Text="Dovoljno na zalihama" Style="{StaticResource DashboardLabel}" Foreground="#2E7D32"/>
-                                <TextBlock Text="{Binding DovoljnoNaZalihama}" Style="{StaticResource DashboardNumber}" Foreground="#2E7D32"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource DashboardCardOrange}">
-                            <StackPanel>
-                                <TextBlock Text="Pri kraju" Style="{StaticResource DashboardLabel}" Foreground="#EF6C00"/>
-                                <TextBlock Text="{Binding PriKrajuNaZalihama}" Style="{StaticResource DashboardNumber}" Foreground="#EF6C00"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource DashboardCardRed}">
-                            <StackPanel>
-                                <TextBlock Text="Nedovoljno na zalihama" Style="{StaticResource DashboardLabel}" Foreground="#C62828"/>
-                                <TextBlock Text="{Binding NedovoljnoNaZalihama}" Style="{StaticResource DashboardNumber}" Foreground="#C62828"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource DashboardCardOrange}">
-                            <StackPanel>
-                                <TextBlock Text="U toku narudžbina" Style="{StaticResource DashboardLabel}"/>
-                                <TextBlock Text="{Binding UTokuNarudzbi}" Style="{StaticResource DashboardNumber}"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource DashboardCardBlue}">
-                            <StackPanel>
-                                <TextBlock Text="Za naručivanje" Style="{StaticResource DashboardLabel}"/>
-                                <TextBlock Text="{Binding Warnings.Count}" Style="{StaticResource DashboardNumber}"/>
-                            </StackPanel>
-                        </Border>
+                    <UniformGrid Grid.Row="1" Rows="1" Columns="8" Margin="0,0,0,15">
+                        <Button Style="{StaticResource DashboardCardButton}" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="All" ToolTip="Prikaži sve materijale">
+                            <Border Style="{StaticResource DashboardCardBlue}">
+                                <StackPanel>
+                                    <TextBlock Text="Ukupno materijala" Style="{StaticResource DashboardLabel}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding UkupnoMaterijala}" Style="{StaticResource DashboardNumber}"/>
+                                </StackPanel>
+                            </Border>
+                        </Button>
+                        <Button Style="{StaticResource DashboardCardButton}" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="Enough" ToolTip="Prikaži materijale sa dovoljnom zalihom">
+                            <Border Style="{StaticResource DashboardCardGreen}">
+                                <StackPanel>
+                                    <TextBlock Text="Dovoljno na zalihama" Style="{StaticResource DashboardLabel}" Foreground="#2E7D32" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding DovoljnoNaZalihama}" Style="{StaticResource DashboardNumber}" Foreground="#2E7D32"/>
+                                </StackPanel>
+                            </Border>
+                        </Button>
+                        <Button Style="{StaticResource DashboardCardButton}" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="Near" ToolTip="Prikaži materijale pri kraju">
+                            <Border Style="{StaticResource DashboardCardOrange}">
+                                <StackPanel>
+                                    <TextBlock Text="Pri kraju" Style="{StaticResource DashboardLabel}" Foreground="#EF6C00"/>
+                                    <TextBlock Text="{Binding PriKrajuNaZalihama}" Style="{StaticResource DashboardNumber}" Foreground="#EF6C00"/>
+                                </StackPanel>
+                            </Border>
+                        </Button>
+                        <Button Style="{StaticResource DashboardCardButton}" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="Low" ToolTip="Prikaži materijale ispod minimuma">
+                            <Border Style="{StaticResource DashboardCardRed}">
+                                <StackPanel>
+                                    <TextBlock Text="Nedovoljno na zalihama" Style="{StaticResource DashboardLabel}" Foreground="#C62828" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding NedovoljnoNaZalihama}" Style="{StaticResource DashboardNumber}" Foreground="#C62828"/>
+                                </StackPanel>
+                            </Border>
+                        </Button>
+                        <Button Style="{StaticResource DashboardCardButton}" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="Pending" ToolTip="Prikaži materijale koji su već naručeni">
+                            <Border Style="{StaticResource DashboardCardOrange}">
+                                <StackPanel>
+                                    <TextBlock Text="U toku narudžbina" Style="{StaticResource DashboardLabel}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding UTokuNarudzbi}" Style="{StaticResource DashboardNumber}"/>
+                                </StackPanel>
+                            </Border>
+                        </Button>
+                        <Button Style="{StaticResource DashboardCardButton}" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="Reorder" ToolTip="Prikaži materijale za naručivanje">
+                            <Border Style="{StaticResource DashboardCardBlue}">
+                                <StackPanel>
+                                    <TextBlock Text="Za naručivanje" Style="{StaticResource DashboardLabel}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Warnings.Count}" Style="{StaticResource DashboardNumber}"/>
+                                </StackPanel>
+                            </Border>
+                        </Button>
+                        <Button Style="{StaticResource DashboardCardButton}" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="NoMinimum" ToolTip="Prikaži materijale bez podešenog minimuma">
+                            <Border Style="{StaticResource DashboardCardPurple}">
+                                <StackPanel>
+                                    <TextBlock Text="Bez minimuma" Style="{StaticResource DashboardLabel}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Items.Count, FallbackValue=0}" Style="{StaticResource DashboardNumber}"/>
+                                </StackPanel>
+                            </Border>
+                        </Button>
                         <Border Style="{StaticResource DashboardCardPurple}">
                             <StackPanel>
-                                <TextBlock Text="Poslednji prijem" Style="{StaticResource DashboardLabel}"/>
-                                <TextBlock Text="{Binding PoslednjaNarudzbina}" FontSize="16" FontWeight="Bold" Foreground="#1F3A60" Margin="0,5,0,0"/>
+                                <TextBlock Text="Poslednji prijem" Style="{StaticResource DashboardLabel}" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding PoslednjaNarudzbina}" FontSize="15" FontWeight="Bold" Foreground="#1F3A60" Margin="0,5,0,0"/>
                             </StackPanel>
                         </Border>
-                    </StackPanel>
+                    </UniformGrid>
 
                     <Border Grid.Row="2" BorderBrush="#DCE3EA" BorderThickness="1" CornerRadius="5">
                         <DataGrid ItemsSource="{Binding Items}" AutoGenerateColumns="False" IsReadOnly="True" 
