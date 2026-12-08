@@ -6,7 +6,7 @@
         xmlns:componentModel="clr-namespace:System.ComponentModel;assembly=WindowsBase"
         Title="DentalInventory 5.3 – Stomatološka ordinacija"
         Height="860" Width="1440" MinHeight="700" MinWidth="1100"
-        WindowStartupLocation="CenterScreen"
+        WindowStartupLocation="CenterScreen" WindowState="Maximized"
         Background="#F3F6FA">
     <Window.Resources>
         <SolidColorBrush x:Key="HeaderBrush" Color="#1F3A60"/>
