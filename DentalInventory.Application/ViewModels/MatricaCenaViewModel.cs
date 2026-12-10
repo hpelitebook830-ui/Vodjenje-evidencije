@@ -128,6 +128,9 @@ public partial class MatricaCenaViewModel : TabViewModelBase
     public ObservableCollection<MatricaRed> Redovi { get; } = new();
 
     [ObservableProperty] private string _noviDobavljacText = string.Empty;
+    [ObservableProperty] private string _statusMessage = string.Empty;
+
+    public event Action<List<BasketItem>>? KreirajNabavkuRequested;
 
     public MatricaCenaViewModel(
         IMaterialCatalogService catalog,
@@ -375,6 +378,59 @@ public partial class MatricaCenaViewModel : TabViewModelBase
         }
         
         await SaveAsync();
+    }
+
+    [RelayCommand]
+    private async Task KreirajNabavkuAsync()
+    {
+        await SaveAsync();
+
+        var stavke = new List<BasketItem>();
+        var neispravne = 0;
+
+        foreach (var red in Redovi)
+        {
+            if (red.Materijal == null) continue;
+
+            foreach (var celija in red.Celije.Where(c => c.Izabrano))
+            {
+                var dobavljac = Suppliers.FirstOrDefault(s => s.Supplier.Id == celija.SupplierId);
+                if (dobavljac == null || !celija.Cena.HasValue || celija.Cena.Value <= 0)
+                {
+                    neispravne++;
+                    continue;
+                }
+
+                stavke.Add(new BasketItem
+                {
+                    MaterialId = red.Materijal.Id,
+                    Draft = new StockTransaction
+                    {
+                        Tip = TransactionType.Ulaz,
+                        Datum = DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
+                        Dobavljac = dobavljac.Name,
+                        Kategorija = Groups.FirstOrDefault(g => g.Id == red.Materijal.GroupId)?.Name ?? string.Empty,
+                        Materijal = red.Materijal.Name,
+                        Nijansa = red.SelektovanaNijansa?.Name ?? string.Empty,
+                        Jedinica = red.Materijal.Unit,
+                        Kolicina = 0,
+                        Cena = celija.Cena.Value,
+                        CenaPoJedinici = celija.Cena.Value
+                    }
+                });
+            }
+        }
+
+        if (stavke.Count == 0)
+        {
+            StatusMessage = "Označite bar jednu ponudu sa izabranim materijalom i unetom cenom.";
+            return;
+        }
+
+        StatusMessage = neispravne > 0
+            ? $"Preneto {stavke.Count} stavki. Preskočeno neispravnih ponuda: {neispravne}."
+            : $"Preneto {stavke.Count} stavki u Nabavke.";
+        KreirajNabavkuRequested?.Invoke(stavke);
     }
 
     [RelayCommand]
