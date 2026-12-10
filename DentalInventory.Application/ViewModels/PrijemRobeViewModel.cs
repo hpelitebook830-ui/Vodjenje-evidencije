@@ -28,7 +28,6 @@ public partial class PrijemDobavljacVm : ObservableObject
 {
     public string SupplierName { get; }
     public ObservableCollection<PrijemStavkaVm> Items { get; } = new();
-    public ObservableCollection<PrijemDobavljacVm> SupplierGroups { get; } = new();
     public int ItemCount => Items.Count;
 
     public PrijemDobavljacVm(string supplierName) => SupplierName = supplierName;
@@ -39,6 +38,7 @@ public partial class PrijemRobeViewModel : TabViewModelBase
     private readonly IInventoryService _inventory;
     private readonly IProcurementOrderService _orders;
     public ObservableCollection<PrijemStavkaVm> Items { get; } = new();
+    public ObservableCollection<PrijemDobavljacVm> SupplierGroups { get; } = new();
     [ObservableProperty] private string _statusMessage = "Otvorene narudžbine se automatski učitavaju.";
     [ObservableProperty] private bool _isPosting;
 
