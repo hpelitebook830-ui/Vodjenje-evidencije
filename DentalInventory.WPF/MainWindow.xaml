@@ -713,38 +713,51 @@
                     <TextBlock Grid.Row="2" Text="{Binding StatusMessage}" Foreground="#EF6C00" FontWeight="SemiBold" Margin="0,0,0,10"/>
 
                     <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl ItemsSource="{Binding Items}">
+                        <ItemsControl ItemsSource="{Binding SupplierGroups}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border BorderBrush="#DCE3EA" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,10" Background="#FBFCFE">
-                                        <Grid>
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="Auto"/>
-                                                <RowDefinition Height="Auto"/>
-                                                <RowDefinition Height="Auto"/>
-                                            </Grid.RowDefinitions>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel Grid.Row="0" Grid.Column="0">
-                                                <TextBlock Text="{Binding MaterialName}" FontSize="16" FontWeight="Bold" Foreground="#172D47"/>
-                                                <TextBlock Text="{Binding Shade, StringFormat='Nijansa: {0}'}" Foreground="#607080" Margin="0,2,0,0"/>
-                                            </StackPanel>
-                                            <CheckBox Grid.Row="0" Grid.Column="1" Content="Primiti" IsChecked="{Binding IsIncluded, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" Margin="12,0,0,0"/>
-                                            <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding OrderNumber, StringFormat='Narudžbina: {0}'}" Foreground="#1B6CA8" FontWeight="SemiBold" Margin="0,8,0,2"/>
-                                            <TextBlock Grid.Row="2" Grid.Column="0" Text="{Binding SupplierName, StringFormat='Dobavljač: {0}'}" Foreground="#607080" VerticalAlignment="Center"/>
-                                            <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <StackPanel Margin="0,0,12,0">
-                                                    <TextBlock Text="{Binding RemainingQty, StringFormat='Preostalo: {0:0.##}'}" FontSize="11" Foreground="#607080"/>
-                                                    <TextBlock Text="{Binding Unit}" FontSize="11" Foreground="#607080"/>
-                                                </StackPanel>
-                                                <StackPanel>
-                                                    <TextBlock Text="Primljena količina" FontSize="11" FontWeight="SemiBold" Foreground="#172D47"/>
-                                                    <TextBox Text="{Binding ReceivedQty, TargetNullValue='', UpdateSourceTrigger=PropertyChanged}" Width="125" Height="34" FontSize="15" Padding="6" TextAlignment="Right" VerticalContentAlignment="Center"/>
-                                                </StackPanel>
-                                            </StackPanel>
-                                        </Grid>
+                                    <Border BorderBrush="#B8C9DA" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,14" Background="#F3F7FB">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,10">
+                                                <TextBlock Text="{Binding SupplierName}" FontSize="17" FontWeight="Bold" Foreground="#1F3A60"/>
+                                                <TextBlock Text="{Binding ItemCount, StringFormat='Stavki za prijem: {0}'}" Foreground="#607080" HorizontalAlignment="Right" DockPanel.Dock="Right" VerticalAlignment="Center"/>
+                                            </DockPanel>
+                                            <ItemsControl ItemsSource="{Binding Items}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border BorderBrush="#DCE3EA" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,8" Background="White">
+                                                            <Grid>
+                                                                <Grid.RowDefinitions>
+                                                                    <RowDefinition Height="Auto"/>
+                                                                    <RowDefinition Height="Auto"/>
+                                                                    <RowDefinition Height="Auto"/>
+                                                                </Grid.RowDefinitions>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                    <ColumnDefinition Width="Auto"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <StackPanel Grid.Row="0" Grid.Column="0">
+                                                                    <TextBlock Text="{Binding MaterialName}" FontSize="16" FontWeight="Bold" Foreground="#172D47"/>
+                                                                    <TextBlock Text="{Binding Shade, StringFormat='Nijansa: {0}'}" Foreground="#607080" Margin="0,2,0,0"/>
+                                                                </StackPanel>
+                                                                <CheckBox Grid.Row="0" Grid.Column="1" Content="Primiti" IsChecked="{Binding IsIncluded, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                                                                <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding OrderNumber, StringFormat='Narudžbina: {0}'}" Foreground="#1B6CA8" FontWeight="SemiBold" Margin="0,8,0,2"/>
+                                                                <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                                    <StackPanel Margin="0,0,12,0">
+                                                                        <TextBlock Text="{Binding RemainingQty, StringFormat='Preostalo: {0:0.##}'}" FontSize="11" Foreground="#607080"/>
+                                                                        <TextBlock Text="{Binding Unit}" FontSize="11" Foreground="#607080"/>
+                                                                    </StackPanel>
+                                                                    <StackPanel>
+                                                                        <TextBlock Text="Primljena količina" FontSize="11" FontWeight="SemiBold" Foreground="#172D47"/>
+                                                                        <TextBox Text="{Binding ReceivedQty, TargetNullValue='', UpdateSourceTrigger=PropertyChanged}" Width="125" Height="34" FontSize="15" Padding="6" TextAlignment="Right" VerticalContentAlignment="Center"/>
+                                                                    </StackPanel>
+                                                                </StackPanel>
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
