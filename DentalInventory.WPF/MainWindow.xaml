@@ -279,18 +279,26 @@
                                             <Border BorderThickness="0,0,1,0" BorderBrush="#CBD5E0">
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
                                                         <ColumnDefinition Width="*"/>
                                                         <ColumnDefinition Width="Auto"/>
                                                     </Grid.ColumnDefinitions>
-                                                    <ComboBox ItemsSource="{Binding DataContext.Suppliers, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    <Button Content="✕" Command="{Binding ResetujIzborCommand}"
+                                                            Background="Transparent" BorderThickness="0"
+                                                            Foreground="#C62828" FontWeight="Bold" Margin="2"
+                                                            Padding="5,2" Cursor="Hand"
+                                                            ToolTip="Poništi sve izabrane ponude u ovoj koloni; cene ostaju sačuvane"/>
+                                                    <ComboBox Grid.Column="1"
+                                                              ItemsSource="{Binding DataContext.Suppliers, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                               DisplayMemberPath="Name"
                                                               Text="{Binding Name, UpdateSourceTrigger=LostFocus}"
                                                               IsEditable="True"
                                                               FontWeight="Bold" Margin="2" Padding="2"/>
-                                                    <Button Grid.Column="1" Content="✖" Command="{Binding ObrisiCommand}" 
-                                                            Background="Transparent" BorderThickness="0" 
-                                                            Foreground="#C62828" FontWeight="Bold" Margin="2" 
-                                                            Cursor="Hand" ToolTip="Obriši kolonu"/>
+                                                    <Button Grid.Column="2" Content="🗑" Command="{Binding ObrisiCommand}"
+                                                            Background="Transparent" BorderThickness="0"
+                                                            Foreground="#C62828" FontWeight="Bold" Margin="2"
+                                                            Padding="3,2" Cursor="Hand"
+                                                            ToolTip="Obriši kolonu dobavljača iz matrice"/>
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>
@@ -343,7 +351,6 @@
                                                                     <Grid.ColumnDefinitions>
                                                                         <ColumnDefinition Width="Auto"/>
                                                                         <ColumnDefinition Width="*"/>
-                                                                        <ColumnDefinition Width="Auto"/>
                                                                     </Grid.ColumnDefinitions>
                                                                     <CheckBox Grid.Column="0" IsChecked="{Binding Izabrano}" VerticalAlignment="Center" Margin="5,0"/>
                                                                     <TextBox Grid.Column="1"
@@ -353,11 +360,6 @@
                                                                              TextAlignment="Right"
                                                                              BorderThickness="0"
                                                                              Background="Transparent"/>
-                                                                    <Button Grid.Column="2" Content="✕" Command="{Binding UkloniIzIzboraCommand}"
-                                                                            Background="Transparent" Foreground="#C62828"
-                                                                            BorderThickness="0" Padding="4,1" Margin="1"
-                                                                            FontWeight="Bold" Cursor="Hand"
-                                                                            ToolTip="Ukloni ovu ponudu iz izbora za nabavku"/>
                                                                 </Grid>
                                                             </Border>
                                                         </DataTemplate>
