@@ -10,9 +10,6 @@ namespace DentalInventory.Application.ViewModels;
 
 public partial class CenaCelija : ObservableObject
 {
-    [RelayCommand]
-    private void UkloniIzIzbora() => Izabrano = false;
-
     public Guid SupplierId { get; init; }
     [ObservableProperty] private decimal? _cena;
     [ObservableProperty] private bool _izabrano;
@@ -109,6 +106,9 @@ public partial class SupplierHeaderVm : ObservableObject
     }
 
     partial void OnNameChanged(string value) => Supplier.Name = value;
+
+    [RelayCommand]
+    private void ResetujIzbor() => Parent.ResetujIzborDobavljaca(Supplier.Id);
 
     [RelayCommand]
     private void Obrisi() => Parent.ObrisiDobavljaca(Supplier);
@@ -322,6 +322,19 @@ public partial class MatricaCenaViewModel : TabViewModelBase
         Redovi.Add(red);
         red.OsveziFiltriraneMaterijale();
         PopuniCelijeZaRed(red);
+        _ = SaveAsync();
+    }
+
+    public void ResetujIzborDobavljaca(Guid supplierId)
+    {
+        foreach (var red in Redovi)
+        {
+            var celija = red.Celije.FirstOrDefault(c => c.SupplierId == supplierId);
+            if (celija != null) celija.Izabrano = false;
+        }
+
+        var naziv = Suppliers.FirstOrDefault(s => s.Supplier.Id == supplierId)?.Name ?? "dobavljača";
+        StatusMessage = $"Poništeni su svi izbori za: {naziv}. Cene su sačuvane.";
         _ = SaveAsync();
     }
 
