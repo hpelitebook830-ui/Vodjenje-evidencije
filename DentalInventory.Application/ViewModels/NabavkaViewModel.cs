@@ -53,6 +53,20 @@ public partial class NabavkaViewModel : TabViewModelBase
 
     public override Task RefreshAsync() => InitializeAsync();
 
+    public void DodajIzMatrice(IEnumerable<BasketItem> stavke)
+    {
+        var broj = 0;
+        foreach (var stavka in stavke)
+        {
+            Basket.Add(stavka);
+            broj++;
+        }
+
+        StatusMessage = broj == 0
+            ? "Nema izabranih stavki iz Matrice cena."
+            : $"✓ Iz Matrice cena preneto {broj} stavki. Unesite količine u tabeli, pa kreirajte porudžbinu.";
+    }
+
     private async Task InitializeAsync()
     {
         var groups = await _catalog.GetGroupsAsync();
@@ -175,6 +189,13 @@ public partial class NabavkaViewModel : TabViewModelBase
         if (Basket.Count == 0)
         {
             StatusMessage = "⚠ Korpa je prazna.";
+            return;
+        }
+
+        var bezKolicine = Basket.Count(b => b.Draft.Kolicina <= 0);
+        if (bezKolicine > 0)
+        {
+            StatusMessage = $"⚠ Unesite količinu veću od 0 za svih {bezKolicine} stavki koje nemaju količinu.";
             return;
         }
 
