@@ -90,7 +90,7 @@ public partial class MainWindow : Window
         if (element is DataGridRow row)
         {
             row.IsSelected = true;
-            DgMaterijali.SelectedItem = row.Item;
+            if (sender is DataGrid grid) grid.SelectedItem = row.Item;
             row.Focus();
         }
     }
