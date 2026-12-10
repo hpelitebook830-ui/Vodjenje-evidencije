@@ -24,6 +24,16 @@ public partial class PrijemStavkaVm : ObservableObject
     [ObservableProperty] private bool _isIncluded = true;
 }
 
+public partial class PrijemDobavljacVm : ObservableObject
+{
+    public string SupplierName { get; }
+    public ObservableCollection<PrijemStavkaVm> Items { get; } = new();
+    public ObservableCollection<PrijemDobavljacVm> SupplierGroups { get; } = new();
+    public int ItemCount => Items.Count;
+
+    public PrijemDobavljacVm(string supplierName) => SupplierName = supplierName;
+}
+
 public partial class PrijemRobeViewModel : TabViewModelBase
 {
     private readonly IInventoryService _inventory;
@@ -68,6 +78,17 @@ public partial class PrijemRobeViewModel : TabViewModelBase
                 RemainingQty = line.RemainingQty,
                 UnitPrice = line.UnitPrice
             });
+        }
+
+        SupplierGroups.Clear();
+        foreach (var group in Items
+            .GroupBy(i => string.IsNullOrWhiteSpace(i.SupplierName) ? "Nepoznat dobavljač" : i.SupplierName.Trim())
+            .OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase))
+        {
+            var supplierGroup = new PrijemDobavljacVm(group.Key);
+            foreach (var item in group.OrderBy(i => i.OrderNumber).ThenBy(i => i.MaterialName))
+                supplierGroup.Items.Add(item);
+            SupplierGroups.Add(supplierGroup);
         }
 
         var ordersWithRemaining = orders.Count(o => o.Lines.Any(l => l.RemainingQty > 0));
