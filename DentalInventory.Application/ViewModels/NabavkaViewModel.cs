@@ -67,6 +67,13 @@ public partial class NabavkaViewModel : TabViewModelBase
             : $"✓ Iz Matrice cena preneto {broj} stavki. Unesite količine u tabeli, pa kreirajte porudžbinu.";
     }
 
+    [RelayCommand]
+    private void UkloniStavku(BasketItem? stavka)
+    {
+        if (stavka == null || !Basket.Remove(stavka)) return;
+        StatusMessage = $"✓ Uklonjena stavka: {stavka.Draft.Materijal}.";
+    }
+
     private async Task InitializeAsync()
     {
         var groups = await _catalog.GetGroupsAsync();
