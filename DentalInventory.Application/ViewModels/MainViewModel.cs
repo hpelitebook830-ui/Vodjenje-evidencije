@@ -46,6 +46,13 @@ public partial class MainViewModel : ObservableObject
         var nabavka = new MainSectionViewModel("🛒 Nabavka", nabavkaVm);
         var izvestaji = new MainSectionViewModel("📊 Izveštaji", istorijaVm);
 
+        matricaVm.KreirajNabavkuRequested += stavke =>
+        {
+            nabavkaVm.DodajIzMatrice(stavke);
+            SelectedTab = nabavka;
+            nabavka.SelectedPage = nabavkaVm;
+        };
+
         stanjeVm.DodajUNarudzbinuRequested += async (materialId, materialName, shade, kolicina, jedinica) =>
         {
             await matricaVm.DodajStavkuIzUpozorenjaAsync(materialId, materialName, shade, kolicina, jedinica);
