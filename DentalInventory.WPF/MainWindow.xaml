@@ -259,16 +259,17 @@
                             
                             <Grid Grid.Row="0" Margin="0,0,0,5" Background="#E4EAF0">
                                 <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="34"/>
                                     <ColumnDefinition Width="130"/>
                                     <ColumnDefinition Width="200"/>
                                     <ColumnDefinition Width="80"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="Grupa" FontWeight="Bold" VerticalAlignment="Center" Margin="5"/>
-                                <TextBlock Grid.Column="1" Text="Materijal" FontWeight="Bold" VerticalAlignment="Center" Margin="5"/>
-                                <TextBlock Grid.Column="2" Text="Nijansa" FontWeight="Bold" VerticalAlignment="Center" Margin="5"/>
+                                <TextBlock Grid.Column="1" Text="Grupa" FontWeight="Bold" VerticalAlignment="Center" Margin="5"/>
+                                <TextBlock Grid.Column="2" Text="Materijal" FontWeight="Bold" VerticalAlignment="Center" Margin="5"/>
+                                <TextBlock Grid.Column="3" Text="Nijansa" FontWeight="Bold" VerticalAlignment="Center" Margin="5"/>
                                 
-                                <ItemsControl Grid.Column="3" ItemsSource="{Binding Suppliers}">
+                                <ItemsControl Grid.Column="4" ItemsSource="{Binding Suppliers}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
                                             <UniformGrid Rows="1"/>
@@ -312,25 +313,30 @@
                                         <Border Style="{StaticResource ZebraRowBorder}">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="34"/>
                                                     <ColumnDefinition Width="130"/>
                                                     <ColumnDefinition Width="200"/>
                                                     <ColumnDefinition Width="80"/>
                                                     <ColumnDefinition Width="*"/>
                                                 </Grid.ColumnDefinitions>
                                                 
-                                                <ComboBox Grid.Column="0"
+                                                <Button Grid.Column="0" Content="1" Command="{Binding ResetujIzborCommand}"
+                                                        Background="#FCEEEE" Foreground="#C62828" BorderBrush="#E6B8B8"
+                                                        FontWeight="Bold" Padding="4,2" Margin="1" Cursor="Hand"
+                                                        ToolTip="Poništi sve izabrane ponude u ovom redu; cene ostaju sačuvane"/>
+                                                <ComboBox Grid.Column="1"
                                                           ItemsSource="{Binding DataContext.Groups, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                           SelectedItem="{Binding Grupa}"
                                                           DisplayMemberPath="Name"
                                                           Margin="0,0,5,0"
                                                           Padding="5"/>
-                                                <ComboBox Grid.Column="1"
+                                                <ComboBox Grid.Column="2"
                                                           ItemsSource="{Binding FiltriraniMaterijali}"
                                                           SelectedItem="{Binding Materijal}"
                                                           DisplayMemberPath="DisplayName"
                                                           Margin="0,0,5,0"
                                                           Padding="5"/>
-                                                <ComboBox Grid.Column="2"
+                                                <ComboBox Grid.Column="3"
                                                           ItemsSource="{Binding DostupneNijanse}"
                                                           SelectedItem="{Binding SelektovanaNijansa}"
                                                           DisplayMemberPath="Name"
@@ -338,7 +344,7 @@
                                                           Margin="0,0,5,0"
                                                           Padding="5"/>
                                                 
-                                                <ItemsControl Grid.Column="3" ItemsSource="{Binding Celije}" AlternationCount="2">
+                                                <ItemsControl Grid.Column="4" ItemsSource="{Binding Celije}" AlternationCount="2">
                                                     <ItemsControl.ItemsPanel>
                                                         <ItemsPanelTemplate>
                                                             <UniformGrid Rows="1"/>
