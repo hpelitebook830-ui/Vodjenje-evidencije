@@ -343,6 +343,7 @@
                                                                     <Grid.ColumnDefinitions>
                                                                         <ColumnDefinition Width="Auto"/>
                                                                         <ColumnDefinition Width="*"/>
+                                                                        <ColumnDefinition Width="Auto"/>
                                                                     </Grid.ColumnDefinitions>
                                                                     <CheckBox Grid.Column="0" IsChecked="{Binding Izabrano}" VerticalAlignment="Center" Margin="5,0"/>
                                                                     <TextBox Grid.Column="1"
@@ -352,6 +353,11 @@
                                                                              TextAlignment="Right"
                                                                              BorderThickness="0"
                                                                              Background="Transparent"/>
+                                                                    <Button Grid.Column="2" Content="✕" Command="{Binding UkloniIzIzboraCommand}"
+                                                                            Background="Transparent" Foreground="#C62828"
+                                                                            BorderThickness="0" Padding="4,1" Margin="1"
+                                                                            FontWeight="Bold" Cursor="Hand"
+                                                                            ToolTip="Ukloni ovu ponudu iz izbora za nabavku"/>
                                                                 </Grid>
                                                             </Border>
                                                         </DataTemplate>
