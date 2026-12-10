@@ -415,6 +415,19 @@
                             <DataGridTextColumn Header="Količina (unesite)" Binding="{Binding Draft.Kolicina, UpdateSourceTrigger=LostFocus}" Width="110" IsReadOnly="False"/>
                             <DataGridTextColumn Header="Cena po jedinici (din)" Binding="{Binding Draft.CenaPoJedinici}" Width="145" IsReadOnly="True"/>
                             <DataGridTextColumn Header="Rok" Binding="{Binding Draft.RokTrajanja}" Width="100"/>
+                            <DataGridTemplateColumn Header="Ukloni" Width="65">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="✕"
+                                                Command="{Binding DataContext.UkloniStavkuCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                CommandParameter="{Binding}"
+                                                Background="#FCE8E8" Foreground="#C62828"
+                                                FontWeight="Bold" FontSize="14"
+                                                BorderThickness="0" Padding="8,3"
+                                                Cursor="Hand" ToolTip="Ukloni ovu stavku sa spiska"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>
