@@ -10,6 +10,9 @@ namespace DentalInventory.Application.ViewModels;
 
 public partial class CenaCelija : ObservableObject
 {
+    [RelayCommand]
+    private void UkloniIzIzbora() => Izabrano = false;
+
     public Guid SupplierId { get; init; }
     [ObservableProperty] private decimal? _cena;
     [ObservableProperty] private bool _izabrano;
