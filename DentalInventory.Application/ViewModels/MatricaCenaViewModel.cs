@@ -75,6 +75,9 @@ public partial class MatricaRed : ObservableObject
         }
     }
 
+    [RelayCommand]
+    private void ResetujIzbor() => Parent?.ResetujIzborReda(this);
+
     public void OsveziCene()
     {
         if (_isUpdating) return;
@@ -335,6 +338,14 @@ public partial class MatricaCenaViewModel : TabViewModelBase
 
         var naziv = Suppliers.FirstOrDefault(s => s.Supplier.Id == supplierId)?.Name ?? "dobavljača";
         StatusMessage = $"Poništeni su svi izbori za: {naziv}. Cene su sačuvane.";
+        _ = SaveAsync();
+    }
+
+    public void ResetujIzborReda(MatricaRed red)
+    {
+        foreach (var celija in red.Celije) celija.Izabrano = false;
+        var naziv = red.Materijal?.Name ?? "ovaj red";
+        StatusMessage = $"Poništeni su svi izbori za materijal: {naziv}. Cene su sačuvane.";
         _ = SaveAsync();
     }
 
