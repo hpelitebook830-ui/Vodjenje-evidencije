@@ -148,8 +148,11 @@ public partial class MainWindow : Window
         foreach (var child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>())
             ApplyThemeRecursive(child, visited);
 
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
-            ApplyThemeRecursive(VisualTreeHelper.GetChild(node, i), visited);
+        if (node is Visual || node is System.Windows.Media.Media3D.Visual3D)
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+                ApplyThemeRecursive(VisualTreeHelper.GetChild(node, i), visited);
+        }
     }
 
     private void ApplyThemeElement(FrameworkElement element)
