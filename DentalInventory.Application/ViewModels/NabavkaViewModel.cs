@@ -8,6 +8,21 @@ using DentalInventory.Domain;
 
 namespace DentalInventory.Application.ViewModels;
 
+public sealed class BasketSupplierGroup
+{
+    public string SupplierName { get; }
+    public ObservableCollection<BasketItem> Items { get; }
+    public int ItemCount => Items.Count;
+    public System.Windows.Input.ICommand RemoveCommand { get; }
+
+    public BasketSupplierGroup(string supplierName, IEnumerable<BasketItem> items, System.Windows.Input.ICommand removeCommand)
+    {
+        SupplierName = supplierName;
+        Items = new ObservableCollection<BasketItem>(items);
+        RemoveCommand = removeCommand;
+    }
+}
+
 public partial class NabavkaViewModel : TabViewModelBase
 {
     private readonly IMaterialCatalogService _catalog;
@@ -20,6 +35,7 @@ public partial class NabavkaViewModel : TabViewModelBase
     public ObservableCollection<MaterialGroup> Groups { get; } = new();
     public ObservableCollection<MaterialItem> FilteredMaterials { get; } = new();
     public ObservableCollection<BasketItem> Basket { get; } = new();
+    public ObservableCollection<BasketSupplierGroup> BasketGroups { get; } = new();
     public ObservableCollection<Shade> AllShades { get; } = new();
     public ObservableCollection<SupplierColumn> Suppliers { get; } = new();
 
@@ -48,10 +64,23 @@ public partial class NabavkaViewModel : TabViewModelBase
         _orders = orders;
         _shadeService = shadeService;
         _supplierService = supplierService;
+        Basket.CollectionChanged += (_, _) => OsveziGrupeKorpe();
         _ = InitializeAsync();
     }
 
     public override Task RefreshAsync() => InitializeAsync();
+
+    private void OsveziGrupeKorpe()
+    {
+        BasketGroups.Clear();
+        foreach (var grupa in Basket.GroupBy(s => string.IsNullOrWhiteSpace(s.Draft.Dobavljac)
+                     ? "Nepoznat dobavljač"
+                     : s.Draft.Dobavljac.Trim())
+                 .OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase))
+        {
+            BasketGroups.Add(new BasketSupplierGroup(grupa.Key, grupa, UkloniStavkuCommand));
+        }
+    }
 
     public void DodajIzMatrice(IEnumerable<BasketItem> stavke)
     {
