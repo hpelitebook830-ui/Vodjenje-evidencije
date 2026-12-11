@@ -133,11 +133,23 @@ public partial class MainWindow : Window
 
     private void ApplyThemeRecursive(DependencyObject node)
     {
+        ApplyThemeRecursive(node, new HashSet<DependencyObject>());
+    }
+
+    private void ApplyThemeRecursive(DependencyObject node, HashSet<DependencyObject> visited)
+    {
+        if (!visited.Add(node)) return;
+
         if (node is FrameworkElement element)
             ApplyThemeElement(element);
 
+        // WPF deo sadržaja drži u logičkom stablu, a deo u vizuelnom (template/popup).
+        // Obilazimo oba da ne ostanu neobojeni tekstovi i polja.
+        foreach (var child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>())
+            ApplyThemeRecursive(child, visited);
+
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
-            ApplyThemeRecursive(VisualTreeHelper.GetChild(node, i));
+            ApplyThemeRecursive(VisualTreeHelper.GetChild(node, i), visited);
     }
 
     private void ApplyThemeElement(FrameworkElement element)
@@ -262,8 +274,39 @@ public partial class MainWindow : Window
             return;
         }
 
+        // Foreground uvek vezujemo za zajedničku boju teksta teme.
+        // Time uklanjamo slučajeve u kojima lokalna tamnoplava/siva boja ostane
+        // na tamnoj podlozi ili se ne osveži pri promeni teme.
+        if (property.Name == "Foreground")
+        {
+            if (element is FrameworkElement foregroundElement)
+                foregroundElement.SetResourceReference(property, "ThemeTextBrush");
+            else if (originalBrush is SolidColorBrush)
+                element.SetValue(property, Brush("#E2E8F0"));
+            return;
+        }
+
         if (originalBrush is SolidColorBrush solidBrush)
+        {
             element.SetValue(property, Brush(transform(solidBrush.Color)));
+            return;
+        }
+
+        // Ako kontrola koristi sistemsku/tematsku četkicu umesto pune boje,
+        // primenjujemo odgovarajuću četkicu teme umesto da ostane svetla.
+        if (originalBrush != null && element is FrameworkElement frameworkElement)
+        {
+            var resourceKey = property.Name switch
+            {
+                "BorderBrush" or "HorizontalGridLinesBrush" or "VerticalGridLinesBrush" => "ThemeBorderBrush",
+                "Background" when element is Control => "ThemeFieldBrush",
+                "Background" => "ThemeSurfaceBrush",
+                _ => null
+            };
+
+            if (resourceKey != null)
+                frameworkElement.SetResourceReference(property, resourceKey);
+        }
     }
 
     private string ThemeBackground(Color color)
