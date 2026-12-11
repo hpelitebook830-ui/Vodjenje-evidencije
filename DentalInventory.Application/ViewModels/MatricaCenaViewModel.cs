@@ -16,7 +16,13 @@ public partial class CenaCelija : ObservableObject
     [ObservableProperty] private bool _najboljaCena;
     public MatricaRed Parent { get; init; } = null!;
 
-    partial void OnCenaChanged(decimal? value) => Parent?.OsveziCene();
+    partial void OnCenaChanged(decimal? value)
+    {
+        Parent?.OsveziCene();
+        Parent?.Parent?.ScheduleSave();
+    }
+
+    partial void OnIzabranoChanged(bool value) => Parent?.Parent?.ScheduleSave();
 }
 
 public partial class MatricaRed : ObservableObject
@@ -45,7 +51,12 @@ public partial class MatricaRed : ObservableObject
             SelektovanaNijansa = null;
         }
         OsveziNijanse(value);
+        Parent?.ScheduleSave();
     }
+
+    partial void OnMaterijalChanged(MaterialItem? value) => Parent?.ScheduleSave();
+
+    partial void OnSelektovanaNijansaChanged(Shade? value) => Parent?.ScheduleSave();
 
     private void OsveziNijanse(MaterialGroup? grupa)
     {
@@ -126,6 +137,7 @@ public partial class MatricaCenaViewModel : TabViewModelBase
 
     private readonly Guid _matrixId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private bool _isLoading;
+    private CancellationTokenSource? _saveDebounce;
 
     public ObservableCollection<MaterialGroup> Groups { get; } = new();
     public ObservableCollection<MaterialItem> AllMaterials { get; } = new();
@@ -261,6 +273,26 @@ public partial class MatricaCenaViewModel : TabViewModelBase
         {
             _isLoading = false;
         }
+    }
+
+    public void ScheduleSave()
+    {
+        if (_isLoading) return;
+        _saveDebounce?.Cancel();
+        _saveDebounce?.Dispose();
+        _saveDebounce = new CancellationTokenSource();
+        var token = _saveDebounce.Token;
+        _ = SaveAfterDelayAsync(token);
+    }
+
+    private async Task SaveAfterDelayAsync(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(400, token);
+            await SaveAsync();
+        }
+        catch (OperationCanceledException) { }
     }
 
     private async Task SaveAsync()
