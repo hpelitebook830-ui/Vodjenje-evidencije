@@ -3,6 +3,8 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.IO;
+using System.Windows.Threading;
 using DentalInventory.Domain;
 using DentalInventory.Application.Abstractions;
 using DentalInventory.Application.ViewModels;
@@ -17,6 +19,8 @@ public partial class MainWindow : Window
     private readonly ISupplierService _supplierService;
     private readonly IShadeCatalogService _shadeService;
     private string _materialSearchText = string.Empty;
+    private bool _isDarkTheme;
+    private readonly string _themeFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DentalInventory", "theme.txt");
 
     public MainWindow()
     {
@@ -34,6 +38,118 @@ public partial class MainWindow : Window
 
         var vm = new MainViewModel(_catalog, inventory, backup, receiptArchive, _supplierService, _shadeService, priceMatrixService, orders);
         DataContext = vm;
+        _isDarkTheme = File.Exists(_themeFile) && File.ReadAllText(_themeFile).Trim().Equals("dark", StringComparison.OrdinalIgnoreCase);
+        Loaded += (_, _) => ApplyThemeToTree();
+        vm.PropertyChanged += (_, _) => Dispatcher.BeginInvoke(ApplyThemeToTree, DispatcherPriority.Loaded);
+    }
+
+
+    private void MainContentHost_Loaded(object sender, RoutedEventArgs e)
+    {
+        Dispatcher.BeginInvoke(ApplyThemeToTree, DispatcherPriority.Loaded);
+    }
+
+    private void ToggleTheme_Click(object sender, RoutedEventArgs e)
+    {
+        _isDarkTheme = !_isDarkTheme;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_themeFile)!);
+            File.WriteAllText(_themeFile, _isDarkTheme ? "dark" : "light");
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Theme preference", ex);
+        }
+
+        ApplyThemeToTree();
+        if (sender is Button button)
+            button.Content = _isDarkTheme ? "☀ Svetla tema" : "🌙 Tamna tema";
+    }
+
+    private void ApplyThemeToTree()
+    {
+        if (!IsLoaded) return;
+        Background = Brush(_isDarkTheme ? "#111827" : "#F3F6FA");
+        ApplyThemeRecursive(this);
+    }
+
+    private void ApplyThemeRecursive(DependencyObject node)
+    {
+        if (node is FrameworkElement element)
+        {
+            if (element is Border border && border.Background is SolidColorBrush borderBrush)
+                border.Background = Brush(ThemeBackground(borderBrush.Color));
+            else if (element is Control control && control.Background is SolidColorBrush controlBrush)
+                control.Background = Brush(ThemeBackground(controlBrush.Color));
+            else if (element is Panel panel && panel.Background is SolidColorBrush panelBrush)
+                panel.Background = Brush(ThemeBackground(panelBrush.Color));
+
+            if (element is TextBlock text && text.Foreground is SolidColorBrush textBrush)
+                text.Foreground = Brush(ThemeForeground(textBrush.Color));
+            else if (element is Control controlText && controlText.Foreground is SolidColorBrush controlTextBrush)
+                controlText.Foreground = Brush(ThemeForeground(controlTextBrush.Color));
+
+            if (element is Border borderLine && borderLine.BorderBrush is SolidColorBrush lineBrush)
+                borderLine.BorderBrush = Brush(ThemeBorder(lineBrush.Color));
+        }
+
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+            ApplyThemeRecursive(VisualTreeHelper.GetChild(node, i));
+    }
+
+    private string ThemeBackground(Color color)
+    {
+        if (!_isDarkTheme) return RestoreLightBackground(color);
+        var brightness = (color.R * 299 + color.G * 587 + color.B * 114) / 1000;
+        if (brightness > 238) return "#1E293B";
+        if (brightness > 205) return "#26364A";
+        if (brightness > 165) return "#30445B";
+        return ColorToHex(color);
+    }
+
+    private string RestoreLightBackground(Color color)
+    {
+        var brightness = (color.R * 299 + color.G * 587 + color.B * 114) / 1000;
+        if (brightness < 55) return "#172D47";
+        if (brightness < 95) return "#1F3A60";
+        if (brightness < 145) return ColorToHex(color);
+        if (brightness < 205) return "#EAF3FC";
+        if (brightness < 238) return "#F3F6FA";
+        return "#FFFFFF";
+    }
+
+    private string ThemeForeground(Color color)
+    {
+        if (!_isDarkTheme) return RestoreLightForeground(color);
+        var brightness = (color.R * 299 + color.G * 587 + color.B * 114) / 1000;
+        if (brightness < 105) return "#E2E8F0";
+        if (brightness < 165) return "#CBD5E1";
+        return ColorToHex(color);
+    }
+
+    private string RestoreLightForeground(Color color)
+    {
+        var brightness = (color.R * 299 + color.G * 587 + color.B * 114) / 1000;
+        if (brightness > 235) return "#FFFFFF";
+        if (brightness > 185) return "#607080";
+        return ColorToHex(color);
+    }
+
+    private string ThemeBorder(Color color)
+    {
+        if (!_isDarkTheme) return "#DCE3EA";
+        var brightness = (color.R * 299 + color.G * 587 + color.B * 114) / 1000;
+        return brightness > 150 ? "#475569" : ColorToHex(color);
+    }
+
+    private static string ColorToHex(Color color) => $"#{color.R:X2}{color.G:X2}{color.B:X2}";
+
+    private static SolidColorBrush Brush(string value)
+    {
+        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(value));
+        brush.Freeze();
+        return brush;
     }
 
     private void ToggleSidebar_Click(object sender, RoutedEventArgs e)
