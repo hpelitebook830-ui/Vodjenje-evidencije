@@ -41,7 +41,19 @@ public partial class MainWindow : Window
         DataContext = vm;
         _isDarkTheme = File.Exists(_themeFile) && File.ReadAllText(_themeFile).Trim().Equals("dark", StringComparison.OrdinalIgnoreCase);
         Loaded += (_, _) => ApplyThemeToTree();
-        vm.PropertyChanged += (_, _) => Dispatcher.BeginInvoke(ApplyThemeToTree, DispatcherPriority.Loaded);
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainViewModel.SelectedTab))
+                Dispatcher.BeginInvoke(ApplyThemeToTree, DispatcherPriority.Loaded);
+        };
+        foreach (var section in vm.Tabs.OfType<MainSectionViewModel>())
+        {
+            section.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(MainSectionViewModel.SelectedPage))
+                    Dispatcher.BeginInvoke(ApplyThemeToTree, DispatcherPriority.Loaded);
+            };
+        }
     }
 
 
