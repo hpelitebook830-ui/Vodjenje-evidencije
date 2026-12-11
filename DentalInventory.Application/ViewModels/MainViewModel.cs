@@ -66,8 +66,8 @@ public partial class MainViewModel : ObservableObject
         stanjeVm.DodajUNarudzbinuRequested += async (materialId, materialName, shade, kolicina, jedinica) =>
         {
             await matricaVm.DodajStavkuIzUpozorenjaAsync(materialId, materialName, shade, kolicina, jedinica);
-            SelectedTab = materijali;
-            materijali.SelectedPage = matricaVm;
+            SelectedTab = nabavka;
+            nabavka.SelectedPage = matricaVm;
         };
 
         Tabs.Add(pocetna);
