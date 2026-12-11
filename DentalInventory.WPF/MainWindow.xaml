@@ -649,7 +649,7 @@
                         </Grid>
 
                         <Border Background="#EAF3FC" CornerRadius="8" Padding="12" Margin="0,14,0,0">
-                            <TextBlock Text="{Binding PotrosenoOvogMeseca, StringFormat='Potrošena količina ovog meseca: {0:N2} (zbir evidentiranih izlaza)'}" Foreground="#315675" FontSize="12" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding BrojTrosenjaOvogMeseca, StringFormat='Evidentirana trošenja ovog meseca: {0} stavki'}" Foreground="#315675" FontSize="12" FontWeight="SemiBold"/>
                         </Border>
                     </StackPanel>
                 </ScrollViewer>
