@@ -34,8 +34,28 @@ public partial class MainWindow : Window
 
     private static void FrameworkElement_Loaded(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement element && Window.GetWindow(element) is MainWindow window)
+        if (sender is FrameworkElement element
+            && !IsCheckBoxOrPartOfCheckBox(element)
+            && Window.GetWindow(element) is MainWindow window)
             window.ApplyThemeElement(element);
+    }
+
+    // CheckBox i njegovi elementi iz ControlTemplate-a ne smeju da se prepravljaju
+    // tokom obilaska stabla teme. WPF tada sam upravlja klikom i stanjem kontrole.
+    private static bool IsCheckBoxOrPartOfCheckBox(DependencyObject node)
+    {
+        DependencyObject? current = node;
+        while (current != null)
+        {
+            if (current is CheckBox) return true;
+
+            if (current is Visual || current is System.Windows.Media.Media3D.Visual3D)
+                current = VisualTreeHelper.GetParent(current);
+            else
+                current = LogicalTreeHelper.GetParent(current);
+        }
+
+        return false;
     }
 
     public MainWindow()
@@ -138,6 +158,9 @@ public partial class MainWindow : Window
 
     private void ApplyThemeRecursive(DependencyObject node, HashSet<DependencyObject> visited)
     {
+        // Ne diramo CheckBox niti njegove template elemente: tema menja samo
+        // resurse boja, a originalni WPF ToggleButton mehanizam ostaje netaknut.
+        if (IsCheckBoxOrPartOfCheckBox(node)) return;
         if (!visited.Add(node)) return;
 
         if (node is FrameworkElement element)
