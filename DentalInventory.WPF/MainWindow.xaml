@@ -284,7 +284,7 @@
                                                         <ColumnDefinition Width="*"/>
                                                         <ColumnDefinition Width="Auto"/>
                                                     </Grid.ColumnDefinitions>
-                                                    <Button Content="✕" Command="{Binding ResetujIzborCommand}"
+                                                    <Button Content="✕" Command="{Binding ObrisiRedCommand}"
                                                             Background="Transparent" BorderThickness="0"
                                                             Foreground="#C62828" FontWeight="Bold" Margin="2"
                                                             Padding="5,2" Cursor="Hand"
@@ -323,7 +323,7 @@
                                                 <Button Grid.Column="0" Content="✕" Command="{Binding ResetujIzborCommand}"
                                                         Background="#FCEEEE" Foreground="#C62828" BorderBrush="#E6B8B8"
                                                         FontWeight="Bold" Padding="4,2" Margin="1" Cursor="Hand"
-                                                        ToolTip="Poništi sve izabrane ponude u ovom redu; cene ostaju sačuvane"/>
+                                                        ToolTip="Obriši ovaj red iz matrice cena"/>
                                                 <ComboBox Grid.Column="1"
                                                           ItemsSource="{Binding DataContext.Groups, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                           SelectedItem="{Binding Grupa}"
