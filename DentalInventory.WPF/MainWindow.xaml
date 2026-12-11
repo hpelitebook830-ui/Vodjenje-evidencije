@@ -63,8 +63,6 @@
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
             <Setter Property="Background" Value="{DynamicResource ThemeFieldBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorderBrush}"/>
-            <Setter Property="Focusable" Value="True"/>
-            <Setter Property="IsHitTestVisible" Value="True"/>
         </Style>
         <Style TargetType="{x:Type ComboBoxItem}">
             <Setter Property="Background" Value="{DynamicResource ThemeSurfaceBrush}"/>
