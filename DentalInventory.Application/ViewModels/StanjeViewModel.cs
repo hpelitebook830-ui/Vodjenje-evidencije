@@ -103,15 +103,19 @@ public partial class StanjeViewModel : TabViewModelBase
 
     private void ApplyFilter()
     {
+        IEnumerable<StockItemVm> source = PrikaziSamoNedovoljne
+            ? _allItems.Where(i => i.PredlogZaNabavku > 0)
+            : _allItems;
+
         IEnumerable<StockItemVm> filtered = AktivniFilter switch
         {
-            "Enough" => _allItems.Where(i => i.MinimalnaKolicina > 0 && !i.IsNedovoljno && !i.IsPriKraju),
-            "Near" => _allItems.Where(i => i.IsPriKraju),
-            "Low" => _allItems.Where(i => i.IsNedovoljno),
-            "NoMinimum" => _allItems.Where(i => i.MinimalnaKolicina <= 0),
-            "Pending" => _allItems.Where(i => i.VecNaruceno > 0),
-            "Reorder" => _allItems.Where(i => i.PredlogZaNabavku > 0),
-            _ => _allItems
+            "Enough" => source.Where(i => i.MinimalnaKolicina > 0 && !i.IsNedovoljno && !i.IsPriKraju),
+            "Near" => source.Where(i => i.IsPriKraju),
+            "Low" => source.Where(i => i.IsNedovoljno),
+            "NoMinimum" => source.Where(i => i.MinimalnaKolicina <= 0),
+            "Pending" => source.Where(i => i.VecNaruceno > 0),
+            "Reorder" => source.Where(i => i.PredlogZaNabavku > 0),
+            _ => source
         };
 
         Items.Clear();
