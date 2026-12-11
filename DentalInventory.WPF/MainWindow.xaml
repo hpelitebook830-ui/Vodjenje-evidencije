@@ -384,6 +384,13 @@
 
         <!-- NABAVKA: izbor materijala direktno, bez prethodnog biranja grupe. -->
         <DataTemplate DataType="{x:Type vm:NabavkaViewModel}">
+            <DataTemplate.Resources>
+                <CollectionViewSource x:Key="GroupedBasket" Source="{Binding Basket}">
+                    <CollectionViewSource.GroupDescriptions>
+                        <PropertyGroupDescription PropertyName="Draft.Dobavljac"/>
+                    </CollectionViewSource.GroupDescriptions>
+                </CollectionViewSource>
+            </DataTemplate.Resources>
             <Border Background="White" CornerRadius="5" BorderBrush="#DCE3EA" BorderThickness="1" Padding="18">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -420,10 +427,32 @@
                         <Button Content="Isprazni" Command="{Binding IsprazniKorpuCommand}" Background="#607D8B" Foreground="White" Padding="14,8" BorderThickness="0"/>
                         <TextBlock Text="{Binding StatusMessage}" Foreground="#546E7A" FontWeight="SemiBold" VerticalAlignment="Center" Margin="14,0,0,0" TextWrapping="Wrap"/>
                     </StackPanel>
-                    <DataGrid Grid.Row="3" ItemsSource="{Binding Basket}" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False"
+                    <DataGrid Grid.Row="3" ItemsSource="{Binding Source={StaticResource GroupedBasket}}" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False"
                               HeadersVisibility="Column" GridLinesVisibility="Horizontal" AlternatingRowBackground="#F9F9F9">
+                        <DataGrid.GroupStyle>
+                            <GroupStyle>
+                                <GroupStyle.ContainerStyle>
+                                    <Style TargetType="{x:Type GroupItem}">
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="{x:Type GroupItem}">
+                                                    <StackPanel>
+                                                        <Border Background="#E4EEF8" BorderBrush="#B8CDE0" BorderThickness="0,1,0,1" Padding="10,7" Margin="0,5,0,2">
+                                                            <DockPanel>
+                                                                <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="14" Foreground="#174D75"/>
+                                                                <TextBlock Text="{Binding ItemCount, StringFormat={}{0} stavki}" Foreground="#526A7D" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                                            </DockPanel>
+                                                        </Border>
+                                                        <ItemsPresenter/>
+                                                    </StackPanel>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </GroupStyle.ContainerStyle>
+                            </GroupStyle>
+                        </DataGrid.GroupStyle>
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Dobavljač" Binding="{Binding Draft.Dobavljac}" Width="140"/>
                             <DataGridTextColumn Header="Materijal" Binding="{Binding Draft.Materijal}" Width="*"/>
                             <DataGridTextColumn Header="Nijansa" Binding="{Binding Draft.Nijansa}" Width="75"/>
                             <DataGridTextColumn Header="Količina (unesite)" Binding="{Binding Draft.Kolicina, UpdateSourceTrigger=LostFocus}" Width="110" IsReadOnly="False"/>
