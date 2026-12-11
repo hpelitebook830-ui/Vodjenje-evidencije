@@ -13,6 +13,30 @@
         <SolidColorBrush x:Key="PrimaryBrush" Color="#1B6CA8"/>
         <SolidColorBrush x:Key="SuccessBrush" Color="#2E7D32"/>
         <SolidColorBrush x:Key="DangerBrush" Color="#C62828"/>
+        <SolidColorBrush x:Key="ThemeSurfaceBrush" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="ThemeFieldBrush" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="ThemeTextBrush" Color="#172D47"/>
+        <SolidColorBrush x:Key="ThemeBorderBrush" Color="#DCE3EA"/>
+
+        <!-- Kontrole u popup prozorima i tabelama koriste iste boje kao aktivna tema. -->
+        <Style TargetType="{x:Type CheckBox}">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
+            <Setter Property="Focusable" Value="True"/>
+            <Setter Property="IsHitTestVisible" Value="True"/>
+        </Style>
+        <Style TargetType="{x:Type ComboBoxItem}">
+            <Setter Property="Background" Value="{DynamicResource ThemeSurfaceBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
+        </Style>
+        <Style TargetType="{x:Type DataGridCell}">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorderBrush}"/>
+        </Style>
+        <Style TargetType="{x:Type DataGridColumnHeader}">
+            <Setter Property="Background" Value="{DynamicResource ThemeFieldBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorderBrush}"/>
+        </Style>
         <SolidColorBrush x:Key="WarningBrush" Color="#EF6C00"/>
         
         <Style x:Key="StatusButtonStyle" TargetType="Button">
@@ -358,7 +382,7 @@
                                                                         <ColumnDefinition Width="Auto"/>
                                                                         <ColumnDefinition Width="*"/>
                                                                     </Grid.ColumnDefinitions>
-                                                                    <CheckBox Grid.Column="0" IsChecked="{Binding Izabrano}" VerticalAlignment="Center" Margin="5,0"/>
+                                                                    <CheckBox Grid.Column="0" IsChecked="{Binding Izabrano, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" Margin="5,0"/>
                                                                     <TextBox Grid.Column="1"
                                                                              Text="{Binding Cena, TargetNullValue='', UpdateSourceTrigger=LostFocus}"
                                                                              Margin="2"
@@ -897,7 +921,7 @@
                                                                     <TextBlock Text="{Binding MaterialName}" FontSize="16" FontWeight="Bold" Foreground="#172D47"/>
                                                                     <TextBlock Text="{Binding Shade, StringFormat='Nijansa: {0}'}" Foreground="#607080" Margin="0,2,0,0"/>
                                                                 </StackPanel>
-                                                                <CheckBox Grid.Row="0" Grid.Column="1" Content="Primiti" IsChecked="{Binding IsIncluded, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                                                                <CheckBox Grid.Row="0" Grid.Column="1" Content="Primiti" IsChecked="{Binding IsIncluded, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" Margin="12,0,0,0"/>
                                                                 <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding OrderNumber, StringFormat='Narudžbina: {0}'}" Foreground="#1B6CA8" FontWeight="SemiBold" Margin="0,8,0,2"/>
                                                                 <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                                                     <StackPanel Margin="0,0,12,0">
