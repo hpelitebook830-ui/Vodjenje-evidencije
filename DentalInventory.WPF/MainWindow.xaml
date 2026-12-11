@@ -207,7 +207,7 @@
             <Setter Property="Margin" Value="0,0,0,5"/>
         </Style>
 
-        <!-- Glavne oblasti: pet jasnih stavki u navigaciji, povezani ekrani su grupisani unutar oblasti. -->
+        <!-- Glavne oblasti su jasno razdvojene u bočnoj navigaciji. -->
         <DataTemplate DataType="{x:Type vm:MainSectionViewModel}">
             <Border Background="White" CornerRadius="5" BorderBrush="#DCE3EA" BorderThickness="1" Padding="12">
                 <TabControl ItemsSource="{Binding Pages}"
@@ -1149,7 +1149,7 @@
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding Title}" Value="🏠 Početna"><Setter TargetName="NavTile" Property="Background" Value="#E5F0FF"/></DataTrigger>
                                     <DataTrigger Binding="{Binding Title}" Value="🧭 Pregled stanja"><Setter TargetName="NavTile" Property="Background" Value="#EAF5EE"/></DataTrigger>
-                                    <DataTrigger Binding="{Binding Title}" Value="📋 Materijali"><Setter TargetName="NavTile" Property="Background" Value="#E9F5EF"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding Title}" Value="📋 Katalog materijala"><Setter TargetName="NavTile" Property="Background" Value="#E9F5EF"/></DataTrigger>
                                     <DataTrigger Binding="{Binding Title}" Value="📦 Magacin"><Setter TargetName="NavTile" Property="Background" Value="#FFF1DF"/></DataTrigger>
                                     <DataTrigger Binding="{Binding Title}" Value="🛒 Nabavka"><Setter TargetName="NavTile" Property="Background" Value="#F2ECFA"/></DataTrigger>
                                     <DataTrigger Binding="{Binding Title}" Value="📊 Izveštaji"><Setter TargetName="NavTile" Property="Background" Value="#FCECEE"/></DataTrigger>
