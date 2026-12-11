@@ -284,7 +284,7 @@
                                                         <ColumnDefinition Width="*"/>
                                                         <ColumnDefinition Width="Auto"/>
                                                     </Grid.ColumnDefinitions>
-                                                    <Button Content="✕" Command="{Binding ObrisiRedCommand}"
+                                                    <Button Content="✕" Command="{Binding ResetujIzborCommand}"
                                                             Background="Transparent" BorderThickness="0"
                                                             Foreground="#C62828" FontWeight="Bold" Margin="2"
                                                             Padding="5,2" Cursor="Hand"
@@ -320,7 +320,7 @@
                                                     <ColumnDefinition Width="*"/>
                                                 </Grid.ColumnDefinitions>
                                                 
-                                                <Button Grid.Column="0" Content="✕" Command="{Binding ResetujIzborCommand}"
+                                                <Button Grid.Column="0" Content="✕" Command="{Binding ObrisiRedCommand}"
                                                         Background="#FCEEEE" Foreground="#C62828" BorderBrush="#E6B8B8"
                                                         FontWeight="Bold" Padding="4,2" Margin="1" Cursor="Hand"
                                                         ToolTip="Obriši ovaj red iz matrice cena"/>
