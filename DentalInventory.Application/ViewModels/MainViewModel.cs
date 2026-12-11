@@ -43,7 +43,7 @@ public partial class MainViewModel : ObservableObject
         var pocetna = new MainSectionViewModel("🏠 Početna", stanjeVm);
         var materijali = new MainSectionViewModel("📋 Katalog materijala", katalogVm);
         var magacin = new MainSectionViewModel("📦 Magacin", trosenjeVm, prijemVm);
-        var nabavka = new MainSectionViewModel("🛒 Nabavka", nabavkaVm, matricaVm);
+        var nabavka = new MainSectionViewModel("🛒 Nabavka", matricaVm, nabavkaVm);
         var izvestaji = new MainSectionViewModel("📊 Izveštaji", istorijaVm);
 
         matricaVm.KreirajNabavkuRequested += stavke =>
