@@ -343,9 +343,21 @@ public partial class MatricaCenaViewModel : TabViewModelBase
 
     public void ResetujIzborReda(MatricaRed red)
     {
-        foreach (var celija in red.Celije) celija.Izabrano = false;
-        var naziv = red.Materijal?.Name ?? "ovaj red";
-        StatusMessage = $"Poništeni su svi izbori za materijal: {naziv}. Cene su sačuvane.";
+        var naziv = red.Materijal?.Name ?? "red";
+
+        // X potpuno prazni red: materijal, grupu, nijansu i sve ponude/cene.
+        foreach (var celija in red.Celije)
+        {
+            celija.Izabrano = false;
+            celija.Cena = null;
+            celija.NajboljaCena = false;
+        }
+
+        red.Materijal = null;
+        red.Grupa = null;
+        red.SelektovanaNijansa = null;
+
+        StatusMessage = $"Red je ispražnjen: {naziv}. Dobavljači i ostali redovi su sačuvani.";
         _ = SaveAsync();
     }
 
