@@ -335,6 +335,8 @@ public partial class MainWindow : Window
         }
     }
 
+    private string ThemeForeground(Color color) => _isDarkTheme ? "#E8EEF8" : ColorToHex(color);
+
     private string ThemeBackground(Color color)
     {
         if (color.A == 0) return "Transparent";
@@ -352,7 +354,7 @@ public partial class MainWindow : Window
         if (chroma < 12) return brightness > 190 ? "#18263A" : "#22334B";
 
         var hue = ColorHue(color);
-        var saturation = Math.Max(0.30, chroma / (double)Math.Max(1, max));
+        var saturation = Math.Max(0.30, chroma / (double)Math.Max(1, (int)max));
         var lightness = brightness > 210 ? 0.235 : 0.265;
         return HslToHex(hue, saturation, lightness);
     }
