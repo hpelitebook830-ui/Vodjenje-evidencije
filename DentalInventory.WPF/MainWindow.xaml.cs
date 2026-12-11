@@ -120,6 +120,11 @@ public partial class MainWindow : Window
         if (!IsLoaded) return;
 
         Background = Brush(_isDarkTheme ? "#111827" : "#F3F6FA");
+        Resources["ThemeSurfaceBrush"] = Brush(_isDarkTheme ? "#1E293B" : "#FFFFFF");
+        Resources["ThemeFieldBrush"] = Brush(_isDarkTheme ? "#26364A" : "#FFFFFF");
+        Resources["ThemeTextBrush"] = Brush(_isDarkTheme ? "#E2E8F0" : "#172D47");
+        Resources["ThemeBorderBrush"] = Brush(_isDarkTheme ? "#475569" : "#DCE3EA");
+
         if (ThemeToggleButton != null)
             ThemeToggleButton.Content = _isDarkTheme ? "☀ Svetla tema" : "🌙 Tamna tema";
 
@@ -263,25 +268,27 @@ public partial class MainWindow : Window
 
     private string ThemeBackground(Color color)
     {
+        if (color.A == 0) return "Transparent";
+
         var brightness = (color.R * 299 + color.G * 587 + color.B * 114) / 1000;
-        if (brightness > 238) return "#1E293B";
-        if (brightness > 205) return "#26364A";
-        if (brightness > 165) return "#30445B";
+        if (brightness > 190) return "#1E293B";
+        if (brightness > 145) return "#26364A";
+
+        // Zasićene boje dugmadi i tamne površine zadržavaju svoj identitet.
         return ColorToHex(color);
     }
 
     private string ThemeForeground(Color color)
     {
-        var brightness = (color.R * 299 + color.G * 587 + color.B * 114) / 1000;
-        if (brightness < 105) return "#E2E8F0";
-        if (brightness < 165) return "#CBD5E1";
-        return ColorToHex(color);
+        // U tamnoj temi svi tekstovi dobijaju dovoljno svetlu boju.
+        // Zadržavanje tamnoplavih i sivih originalnih nijansi bilo je uzrok slabe čitljivosti.
+        return "#E2E8F0";
     }
 
     private string ThemeBorder(Color color)
     {
         var brightness = (color.R * 299 + color.G * 587 + color.B * 114) / 1000;
-        return brightness > 150 ? "#475569" : ColorToHex(color);
+        return brightness > 100 ? "#475569" : ColorToHex(color);
     }
 
     private static string ColorToHex(Color color) => $"#{color.R:X2}{color.G:X2}{color.B:X2}";
