@@ -68,12 +68,26 @@ public partial class MainWindow : Window
             button.Content = _isDarkTheme ? "☀ Svetla tema" : "🌙 Tamna tema";
     }
 
+    private sealed class ThemeElementSnapshot
+    {
+        public object BackgroundLocal { get; init; } = DependencyProperty.UnsetValue;
+        public Brush? BackgroundBrush { get; init; }
+        public object ForegroundLocal { get; init; } = DependencyProperty.UnsetValue;
+        public Brush? ForegroundBrush { get; init; }
+        public object BorderBrushLocal { get; init; } = DependencyProperty.UnsetValue;
+        public Brush? BorderBrush { get; init; }
+    }
+
+    private readonly Dictionary<FrameworkElement, ThemeElementSnapshot> _themeSnapshots = new();
+
     private void ApplyThemeToTree()
     {
         if (!IsLoaded) return;
+
         Background = Brush(_isDarkTheme ? "#111827" : "#F3F6FA");
         if (ThemeToggleButton != null)
             ThemeToggleButton.Content = _isDarkTheme ? "☀ Svetla tema" : "🌙 Tamna tema";
+
         ApplyThemeRecursive(this);
     }
 
@@ -81,31 +95,115 @@ public partial class MainWindow : Window
     {
         if (node is FrameworkElement element)
         {
-            if (_themeHookedElements.Add(element))
+            if (!_themeHookedElements.Contains(element))
+            {
+                _themeHookedElements.Add(element);
                 element.Loaded += (_, _) => ApplyThemeRecursive(element);
-            if (element is Border border && border.Background is SolidColorBrush borderBrush)
-                border.Background = Brush(ThemeBackground(borderBrush.Color));
-            else if (element is Control control && control.Background is SolidColorBrush controlBrush)
-                control.Background = Brush(ThemeBackground(controlBrush.Color));
-            else if (element is Panel panel && panel.Background is SolidColorBrush panelBrush)
-                panel.Background = Brush(ThemeBackground(panelBrush.Color));
+            }
 
-            if (element is TextBlock text && text.Foreground is SolidColorBrush textBrush)
-                text.Foreground = Brush(ThemeForeground(textBrush.Color));
-            else if (element is Control controlText && controlText.Foreground is SolidColorBrush controlTextBrush)
-                controlText.Foreground = Brush(ThemeForeground(controlTextBrush.Color));
+            if (!_themeSnapshots.TryGetValue(element, out var snapshot))
+            {
+                snapshot = CaptureThemeSnapshot(element);
+                _themeSnapshots[element] = snapshot;
+            }
 
-            if (element is Border borderLine && borderLine.BorderBrush is SolidColorBrush lineBrush)
-                borderLine.BorderBrush = Brush(ThemeBorder(lineBrush.Color));
+            ApplyThemeSnapshot(element, snapshot);
         }
 
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
             ApplyThemeRecursive(VisualTreeHelper.GetChild(node, i));
     }
 
+    private static ThemeElementSnapshot CaptureThemeSnapshot(FrameworkElement element)
+    {
+        var snapshot = new ThemeElementSnapshot();
+
+        if (element is Border border)
+        {
+            snapshot = new ThemeElementSnapshot
+            {
+                BackgroundLocal = border.ReadLocalValue(Border.BackgroundProperty),
+                BackgroundBrush = border.Background,
+                ForegroundLocal = DependencyProperty.UnsetValue,
+                BorderBrushLocal = border.ReadLocalValue(Border.BorderBrushProperty),
+                BorderBrush = border.BorderBrush
+            };
+        }
+        else if (element is Control control)
+        {
+            snapshot = new ThemeElementSnapshot
+            {
+                BackgroundLocal = control.ReadLocalValue(Control.BackgroundProperty),
+                BackgroundBrush = control.Background,
+                ForegroundLocal = control.ReadLocalValue(Control.ForegroundProperty),
+                ForegroundBrush = control.Foreground
+            };
+        }
+        else if (element is Panel panel)
+        {
+            snapshot = new ThemeElementSnapshot
+            {
+                BackgroundLocal = panel.ReadLocalValue(Panel.BackgroundProperty),
+                BackgroundBrush = panel.Background
+            };
+        }
+        else if (element is TextBlock text)
+        {
+            snapshot = new ThemeElementSnapshot
+            {
+                ForegroundLocal = text.ReadLocalValue(TextBlock.ForegroundProperty),
+                ForegroundBrush = text.Foreground
+            };
+        }
+
+        return snapshot;
+    }
+
+    private void ApplyThemeSnapshot(FrameworkElement element, ThemeElementSnapshot snapshot)
+    {
+        if (element is Border border)
+        {
+            ApplyBrush(border, Border.BackgroundProperty, snapshot.BackgroundLocal, snapshot.BackgroundBrush, ThemeBackground);
+            ApplyBrush(border, Border.BorderBrushProperty, snapshot.BorderBrushLocal, snapshot.BorderBrush, ThemeBorder);
+        }
+        else if (element is Control control)
+        {
+            ApplyBrush(control, Control.BackgroundProperty, snapshot.BackgroundLocal, snapshot.BackgroundBrush, ThemeBackground);
+            ApplyBrush(control, Control.ForegroundProperty, snapshot.ForegroundLocal, snapshot.ForegroundBrush, ThemeForeground);
+        }
+        else if (element is Panel panel)
+        {
+            ApplyBrush(panel, Panel.BackgroundProperty, snapshot.BackgroundLocal, snapshot.BackgroundBrush, ThemeBackground);
+        }
+        else if (element is TextBlock text)
+        {
+            ApplyBrush(text, TextBlock.ForegroundProperty, snapshot.ForegroundLocal, snapshot.ForegroundBrush, ThemeForeground);
+        }
+    }
+
+    private void ApplyBrush(
+        DependencyObject element,
+        DependencyProperty property,
+        object originalLocalValue,
+        Brush? originalBrush,
+        Func<Color, string> transform)
+    {
+        if (!_isDarkTheme)
+        {
+            // Vraćamo originalnu lokalnu vrednost (ili stil ako lokalna vrednost nije postojala).
+            if (ReferenceEquals(originalLocalValue, DependencyProperty.UnsetValue))
+                element.ClearValue(property);
+            else
+                element.SetValue(property, originalLocalValue);
+            return;
+        }
+
+        if (originalBrush is SolidColorBrush solidBrush)
+            element.SetValue(property, Brush(transform(solidBrush.Color)));
+    }
+
     private string ThemeBackground(Color color)
     {
-        if (!_isDarkTheme) return RestoreLightBackground(color);
         var brightness = (color.R * 299 + color.G * 587 + color.B * 114) / 1000;
         if (brightness > 238) return "#1E293B";
         if (brightness > 205) return "#26364A";
@@ -113,37 +211,16 @@ public partial class MainWindow : Window
         return ColorToHex(color);
     }
 
-    private string RestoreLightBackground(Color color)
-    {
-        var brightness = (color.R * 299 + color.G * 587 + color.B * 114) / 1000;
-        if (brightness < 55) return "#172D47";
-        if (brightness < 95) return "#1F3A60";
-        if (brightness < 145) return ColorToHex(color);
-        if (brightness < 205) return "#EAF3FC";
-        if (brightness < 238) return "#F3F6FA";
-        return "#FFFFFF";
-    }
-
     private string ThemeForeground(Color color)
     {
-        if (!_isDarkTheme) return RestoreLightForeground(color);
         var brightness = (color.R * 299 + color.G * 587 + color.B * 114) / 1000;
         if (brightness < 105) return "#E2E8F0";
         if (brightness < 165) return "#CBD5E1";
         return ColorToHex(color);
     }
 
-    private string RestoreLightForeground(Color color)
-    {
-        var brightness = (color.R * 299 + color.G * 587 + color.B * 114) / 1000;
-        if (brightness > 235) return "#FFFFFF";
-        if (brightness > 185) return "#607080";
-        return ColorToHex(color);
-    }
-
     private string ThemeBorder(Color color)
     {
-        if (!_isDarkTheme) return "#DCE3EA";
         var brightness = (color.R * 299 + color.G * 587 + color.B * 114) / 1000;
         return brightness > 150 ? "#475569" : ColorToHex(color);
     }
