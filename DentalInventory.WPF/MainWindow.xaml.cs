@@ -139,11 +139,11 @@ public partial class MainWindow : Window
     {
         if (!IsLoaded) return;
 
-        Background = Brush(_isDarkTheme ? "#111827" : "#F3F6FA");
-        Resources["ThemeSurfaceBrush"] = Brush(_isDarkTheme ? "#1E293B" : "#FFFFFF");
-        Resources["ThemeFieldBrush"] = Brush(_isDarkTheme ? "#26364A" : "#FFFFFF");
-        Resources["ThemeTextBrush"] = Brush(_isDarkTheme ? "#E2E8F0" : "#172D47");
-        Resources["ThemeBorderBrush"] = Brush(_isDarkTheme ? "#475569" : "#DCE3EA");
+        Background = Brush(_isDarkTheme ? "#0D1728" : "#F3F6FA");
+        Resources["ThemeSurfaceBrush"] = Brush(_isDarkTheme ? "#18263A" : "#FFFFFF");
+        Resources["ThemeFieldBrush"] = Brush(_isDarkTheme ? "#22334B" : "#FFFFFF");
+        Resources["ThemeTextBrush"] = Brush(_isDarkTheme ? "#E8EEF8" : "#172D47");
+        Resources["ThemeBorderBrush"] = Brush(_isDarkTheme ? "#3C506B" : "#DCE3EA");
 
         if (ThemeToggleButton != null)
             ThemeToggleButton.Content = _isDarkTheme ? "☀ Svetla tema" : "🌙 Tamna tema";
@@ -340,26 +340,65 @@ public partial class MainWindow : Window
         if (color.A == 0) return "Transparent";
 
         var brightness = (color.R * 299 + color.G * 587 + color.B * 114) / 1000;
-        if (brightness > 190) return "#1E293B";
-        if (brightness > 145) return "#26364A";
+        if (brightness <= 145)
+            return ColorToHex(color);
 
-        // Zasićene boje dugmadi i tamne površine zadržavaju svoj identitet.
-        return ColorToHex(color);
-    }
+        // Neutralne svetle površine postaju duboka plavo-siva podloga.
+        // Pastelne kartice zadržavaju svoju boju u prigušenoj tamnoj nijansi.
+        var max = Math.Max(color.R, Math.Max(color.G, color.B));
+        var min = Math.Min(color.R, Math.Min(color.G, color.B));
+        var chroma = max - min;
 
-    private string ThemeForeground(Color color)
-    {
-        // U tamnoj temi svi tekstovi dobijaju dovoljno svetlu boju.
-        // Zadržavanje tamnoplavih i sivih originalnih nijansi bilo je uzrok slabe čitljivosti.
-        return "#E2E8F0";
+        if (chroma < 12) return brightness > 190 ? "#18263A" : "#22334B";
+
+        var hue = ColorHue(color);
+        var saturation = Math.Max(0.30, chroma / (double)Math.Max(1, max));
+        var lightness = brightness > 210 ? 0.235 : 0.265;
+        return HslToHex(hue, saturation, lightness);
     }
 
     private string ThemeBorder(Color color)
     {
+        var max = Math.Max(color.R, Math.Max(color.G, color.B));
+        var min = Math.Min(color.R, Math.Min(color.G, color.B));
+        var chroma = max - min;
+        if (chroma >= 24)
+            return HslToHex(ColorHue(color), 0.42, 0.43);
+
         var brightness = (color.R * 299 + color.G * 587 + color.B * 114) / 1000;
-        return brightness > 100 ? "#475569" : ColorToHex(color);
+        return brightness > 100 ? "#3C506B" : ColorToHex(color);
     }
 
+    private static double ColorHue(Color color)
+    {
+        double r = color.R / 255d, g = color.G / 255d, b = color.B / 255d;
+        double max = Math.Max(r, Math.Max(g, b));
+        double min = Math.Min(r, Math.Min(g, b));
+        double delta = max - min;
+        if (delta == 0) return 0;
+        double hue = max == r ? 60 * (((g - b) / delta) % 6)
+                   : max == g ? 60 * (((b - r) / delta) + 2)
+                   : 60 * (((r - g) / delta) + 4);
+        return hue < 0 ? hue + 360 : hue;
+    }
+
+    private static string HslToHex(double hue, double saturation, double lightness)
+    {
+        double chroma = (1 - Math.Abs(2 * lightness - 1)) * saturation;
+        double x = chroma * (1 - Math.Abs((hue / 60d) % 2 - 1));
+        double m = lightness - chroma / 2;
+        double r = 0, g = 0, b = 0;
+        if (hue < 60) { r = chroma; g = x; }
+        else if (hue < 120) { r = x; g = chroma; }
+        else if (hue < 180) { g = chroma; b = x; }
+        else if (hue < 240) { g = x; b = chroma; }
+        else if (hue < 300) { r = x; b = chroma; }
+        else { r = chroma; b = x; }
+        byte rr = (byte)Math.Clamp(Math.Round((r + m) * 255), 0, 255);
+        byte gg = (byte)Math.Clamp(Math.Round((g + m) * 255), 0, 255);
+        byte bb = (byte)Math.Clamp(Math.Round((b + m) * 255), 0, 255);
+        return $"#{rr:X2}{gg:X2}{bb:X2}";
+    }
     private static string ColorToHex(Color color) => $"#{color.R:X2}{color.G:X2}{color.B:X2}";
 
     private static SolidColorBrush Brush(string value)
