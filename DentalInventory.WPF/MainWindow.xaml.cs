@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     private readonly IShadeCatalogService _shadeService;
     private string _materialSearchText = string.Empty;
     private bool _isDarkTheme;
+    private readonly HashSet<FrameworkElement> _themeHookedElements = new();
     private readonly string _themeFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DentalInventory", "theme.txt");
 
     public MainWindow()
@@ -71,6 +72,8 @@ public partial class MainWindow : Window
     {
         if (!IsLoaded) return;
         Background = Brush(_isDarkTheme ? "#111827" : "#F3F6FA");
+        if (ThemeToggleButton != null)
+            ThemeToggleButton.Content = _isDarkTheme ? "☀ Svetla tema" : "🌙 Tamna tema";
         ApplyThemeRecursive(this);
     }
 
@@ -78,6 +81,8 @@ public partial class MainWindow : Window
     {
         if (node is FrameworkElement element)
         {
+            if (_themeHookedElements.Add(element))
+                element.Loaded += (_, _) => ApplyThemeRecursive(element);
             if (element is Border border && border.Background is SolidColorBrush borderBrush)
                 border.Background = Brush(ThemeBackground(borderBrush.Color));
             else if (element is Control control && control.Background is SolidColorBrush controlBrush)
