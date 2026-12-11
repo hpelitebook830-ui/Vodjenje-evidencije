@@ -147,6 +147,7 @@ public partial class StanjeViewModel : TabViewModelBase
         Items.Clear();
         Activities.Clear();
         Warnings.Clear();
+        var allItems = new List<StockItemVm>();
 
         int dovoljno = 0, priKraju = 0, nedovoljno = 0;
 
@@ -177,9 +178,7 @@ public partial class StanjeViewModel : TabViewModelBase
             else if (minKolicina > 0) dovoljno++;
 
             decimal predlog = Math.Max(0, target - stanje - naruceno);
-            if (PrikaziSamoNedovoljne && predlog <= 0) continue;
-
-            Items.Add(new StockItemVm
+            var stockItem = new StockItemVm
             {
                 MaterialId = mat.Id,
                 Grupa = grupa,
@@ -192,7 +191,10 @@ public partial class StanjeViewModel : TabViewModelBase
                 ProsecnaDnevnaPotrosnja = prosecnaDnevnaPotrosnja,
                 CiljnaZaliha = target,
                 PredlogZaNabavku = predlog
-            });
+            };
+            allItems.Add(stockItem);
+            if (!PrikaziSamoNedovoljne || predlog > 0)
+                Items.Add(stockItem);
 
             if (predlog > 0)
             {
@@ -208,7 +210,9 @@ public partial class StanjeViewModel : TabViewModelBase
             }
         }
 
-        _allItems = Items.OrderBy(i => i.Grupa).ThenBy(i => i.Materijal).ToList();
+        // Čuvamo kompletnu listu i kada je uključen prikaz samo stavki za nabavku,
+        // da kartice i njihovi filteri uvek rade nad svim materijalima.
+        _allItems = allItems.OrderBy(i => i.Grupa).ThenBy(i => i.Materijal).ToList();
         ApplyFilter();
 
         UkupnoMaterijala = materials.Count;
