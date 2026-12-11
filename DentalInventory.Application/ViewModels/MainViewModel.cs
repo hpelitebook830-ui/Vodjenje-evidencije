@@ -61,10 +61,10 @@ public partial class MainViewModel : ObservableObject
         };
 
         Tabs.Add(pocetna);
-        Tabs.Add(materijali);
-        Tabs.Add(magacin);
         Tabs.Add(nabavka);
+        Tabs.Add(magacin);
         Tabs.Add(izvestaji);
+        Tabs.Add(materijali);
 
         SelectedTab = pocetna;
         _ = InitializeAsync(catalog);
