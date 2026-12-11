@@ -76,6 +76,14 @@ public partial class MainWindow : Window
         public Brush? ForegroundBrush { get; init; }
         public object BorderBrushLocal { get; init; } = DependencyProperty.UnsetValue;
         public Brush? BorderBrush { get; init; }
+        public object RowBackgroundLocal { get; init; } = DependencyProperty.UnsetValue;
+        public Brush? RowBackgroundBrush { get; init; }
+        public object AlternatingRowBackgroundLocal { get; init; } = DependencyProperty.UnsetValue;
+        public Brush? AlternatingRowBackgroundBrush { get; init; }
+        public object HorizontalGridLinesLocal { get; init; } = DependencyProperty.UnsetValue;
+        public Brush? HorizontalGridLinesBrush { get; init; }
+        public object VerticalGridLinesLocal { get; init; } = DependencyProperty.UnsetValue;
+        public Brush? VerticalGridLinesBrush { get; init; }
     }
 
     private readonly Dictionary<FrameworkElement, ThemeElementSnapshot> _themeSnapshots = new();
@@ -129,6 +137,24 @@ public partial class MainWindow : Window
                 BorderBrush = border.BorderBrush
             };
         }
+        else if (element is DataGrid dataGrid)
+        {
+            snapshot = new ThemeElementSnapshot
+            {
+                BackgroundLocal = dataGrid.ReadLocalValue(Control.BackgroundProperty),
+                BackgroundBrush = dataGrid.Background,
+                ForegroundLocal = dataGrid.ReadLocalValue(Control.ForegroundProperty),
+                ForegroundBrush = dataGrid.Foreground,
+                RowBackgroundLocal = dataGrid.ReadLocalValue(DataGrid.RowBackgroundProperty),
+                RowBackgroundBrush = dataGrid.RowBackground,
+                AlternatingRowBackgroundLocal = dataGrid.ReadLocalValue(DataGrid.AlternatingRowBackgroundProperty),
+                AlternatingRowBackgroundBrush = dataGrid.AlternatingRowBackground,
+                HorizontalGridLinesLocal = dataGrid.ReadLocalValue(DataGrid.HorizontalGridLinesBrushProperty),
+                HorizontalGridLinesBrush = dataGrid.HorizontalGridLinesBrush,
+                VerticalGridLinesLocal = dataGrid.ReadLocalValue(DataGrid.VerticalGridLinesBrushProperty),
+                VerticalGridLinesBrush = dataGrid.VerticalGridLinesBrush
+            };
+        }
         else if (element is Control control)
         {
             snapshot = new ThemeElementSnapshot
@@ -165,6 +191,15 @@ public partial class MainWindow : Window
         {
             ApplyBrush(border, Border.BackgroundProperty, snapshot.BackgroundLocal, snapshot.BackgroundBrush, ThemeBackground);
             ApplyBrush(border, Border.BorderBrushProperty, snapshot.BorderBrushLocal, snapshot.BorderBrush, ThemeBorder);
+        }
+        else if (element is DataGrid dataGrid)
+        {
+            ApplyBrush(dataGrid, Control.BackgroundProperty, snapshot.BackgroundLocal, snapshot.BackgroundBrush, ThemeBackground);
+            ApplyBrush(dataGrid, Control.ForegroundProperty, snapshot.ForegroundLocal, snapshot.ForegroundBrush, ThemeForeground);
+            ApplyBrush(dataGrid, DataGrid.RowBackgroundProperty, snapshot.RowBackgroundLocal, snapshot.RowBackgroundBrush, ThemeBackground);
+            ApplyBrush(dataGrid, DataGrid.AlternatingRowBackgroundProperty, snapshot.AlternatingRowBackgroundLocal, snapshot.AlternatingRowBackgroundBrush, ThemeBackground);
+            ApplyBrush(dataGrid, DataGrid.HorizontalGridLinesBrushProperty, snapshot.HorizontalGridLinesLocal, snapshot.HorizontalGridLinesBrush, ThemeBorder);
+            ApplyBrush(dataGrid, DataGrid.VerticalGridLinesBrushProperty, snapshot.VerticalGridLinesLocal, snapshot.VerticalGridLinesBrush, ThemeBorder);
         }
         else if (element is Control control)
         {
