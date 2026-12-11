@@ -33,6 +33,7 @@ public partial class MainViewModel : ObservableObject
         _backup = backup;
 
         var matricaVm = new MatricaCenaViewModel(catalog, supplierService, shadeService, priceMatrixService);
+        var pocetnaVm = new PocetnaViewModel(inventory, catalog, orders);
         var stanjeVm = new StanjeViewModel(inventory, catalog, orders);
         var prijemVm = new PrijemRobeViewModel(inventory, orders);
         var trosenjeVm = new TrosenjeViewModel(catalog, inventory, shadeService);
@@ -40,7 +41,8 @@ public partial class MainViewModel : ObservableObject
         var nabavkaVm = new NabavkaViewModel(catalog, inventory, receiptArchive, shadeService, orders, supplierService);
         var istorijaVm = new IstorijaViewModel(inventory);
 
-        var pocetna = new MainSectionViewModel("🏠 Početna", stanjeVm);
+        var pocetna = new MainSectionViewModel("🏠 Početna", pocetnaVm);
+        var pregledStanja = new MainSectionViewModel("🧭 Pregled stanja", stanjeVm);
         var materijali = new MainSectionViewModel("📋 Katalog materijala", katalogVm);
         var magacin = new MainSectionViewModel("📦 Magacin", prijemVm, trosenjeVm);
         var nabavka = new MainSectionViewModel("🛒 Nabavka", matricaVm, nabavkaVm);
@@ -69,6 +71,7 @@ public partial class MainViewModel : ObservableObject
         };
 
         Tabs.Add(pocetna);
+        Tabs.Add(pregledStanja);
         Tabs.Add(nabavka);
         Tabs.Add(magacin);
         Tabs.Add(izvestaji);
