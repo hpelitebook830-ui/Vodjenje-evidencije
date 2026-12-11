@@ -76,7 +76,7 @@ public partial class MatricaRed : ObservableObject
     }
 
     [RelayCommand]
-    private void ResetujIzbor() => Parent?.ResetujIzborReda(this);
+    private void ObrisiRed() => Parent?.ObrisiRed(this);
 
     public void OsveziCene()
     {
@@ -341,23 +341,21 @@ public partial class MatricaCenaViewModel : TabViewModelBase
         _ = SaveAsync();
     }
 
-    public void ResetujIzborReda(MatricaRed red)
+    public void ObrisiRed(MatricaRed red)
     {
-        var naziv = red.Materijal?.Name ?? "red";
+        if (!Redovi.Contains(red)) return;
 
-        // X potpuno prazni red: materijal, grupu, nijansu i sve ponude/cene.
-        foreach (var celija in red.Celije)
-        {
-            celija.Izabrano = false;
-            celija.Cena = null;
-            celija.NajboljaCena = false;
-        }
+        var naziv = red.Materijal?.Name;
+        Redovi.Remove(red);
 
-        red.Materijal = null;
-        red.Grupa = null;
-        red.SelektovanaNijansa = null;
+        // Osveži naizmenične boje redova nakon brisanja.
+        for (int i = 0; i < Redovi.Count; i++)
+            Redovi[i].IsParanRed = i % 2 == 1;
 
-        StatusMessage = $"Red je ispražnjen: {naziv}. Dobavljači i ostali redovi su sačuvani.";
+        StatusMessage = string.IsNullOrWhiteSpace(naziv)
+            ? "Red je obrisan."
+            : $"Red sa materijalom „{naziv}“ je obrisan.";
+
         _ = SaveAsync();
     }
 
