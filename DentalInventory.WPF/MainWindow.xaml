@@ -384,13 +384,6 @@
 
         <!-- NABAVKA: izbor materijala direktno, bez prethodnog biranja grupe. -->
         <DataTemplate DataType="{x:Type vm:NabavkaViewModel}">
-            <DataTemplate.Resources>
-                <CollectionViewSource x:Key="GroupedBasket" Source="{Binding Basket}">
-                    <CollectionViewSource.GroupDescriptions>
-                        <PropertyGroupDescription PropertyName="Draft.Dobavljac"/>
-                    </CollectionViewSource.GroupDescriptions>
-                </CollectionViewSource>
-            </DataTemplate.Resources>
             <Border Background="White" CornerRadius="5" BorderBrush="#DCE3EA" BorderThickness="1" Padding="18">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -427,52 +420,46 @@
                         <Button Content="Isprazni" Command="{Binding IsprazniKorpuCommand}" Background="#607D8B" Foreground="White" Padding="14,8" BorderThickness="0"/>
                         <TextBlock Text="{Binding StatusMessage}" Foreground="#546E7A" FontWeight="SemiBold" VerticalAlignment="Center" Margin="14,0,0,0" TextWrapping="Wrap"/>
                     </StackPanel>
-                    <DataGrid Grid.Row="3" ItemsSource="{Binding Source={StaticResource GroupedBasket}}" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False"
-                              HeadersVisibility="Column" GridLinesVisibility="Horizontal" AlternatingRowBackground="#F9F9F9">
-                        <DataGrid.GroupStyle>
-                            <GroupStyle>
-                                <GroupStyle.ContainerStyle>
-                                    <Style TargetType="{x:Type GroupItem}">
-                                        <Setter Property="Template">
-                                            <Setter.Value>
-                                                <ControlTemplate TargetType="{x:Type GroupItem}">
-                                                    <StackPanel>
-                                                        <Border Background="#E4EEF8" BorderBrush="#B8CDE0" BorderThickness="0,1,0,1" Padding="10,7" Margin="0,5,0,2">
-                                                            <DockPanel>
-                                                                <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="14" Foreground="#174D75"/>
-                                                                <TextBlock Text="{Binding ItemCount, StringFormat={}{0} stavki}" Foreground="#526A7D" Margin="10,0,0,0" VerticalAlignment="Center"/>
-                                                            </DockPanel>
-                                                        </Border>
-                                                        <ItemsPresenter/>
-                                                    </StackPanel>
-                                                </ControlTemplate>
-                                            </Setter.Value>
-                                        </Setter>
-                                    </Style>
-                                </GroupStyle.ContainerStyle>
-                            </GroupStyle>
-                        </DataGrid.GroupStyle>
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Materijal" Binding="{Binding Draft.Materijal}" Width="*"/>
-                            <DataGridTextColumn Header="Nijansa" Binding="{Binding Draft.Nijansa}" Width="75"/>
-                            <DataGridTextColumn Header="Količina (unesite)" Binding="{Binding Draft.Kolicina, UpdateSourceTrigger=LostFocus}" Width="110" IsReadOnly="False"/>
-                            <DataGridTextColumn Header="Cena po jedinici (din)" Binding="{Binding Draft.CenaPoJedinici}" Width="145" IsReadOnly="True"/>
-                            <DataGridTextColumn Header="Rok" Binding="{Binding Draft.RokTrajanja}" Width="100"/>
-                            <DataGridTemplateColumn Header="Ukloni" Width="65">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <Button Content="✕"
-                                                Command="{Binding DataContext.UkloniStavkuCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                                CommandParameter="{Binding}"
-                                                Background="#FCE8E8" Foreground="#C62828"
-                                                FontWeight="Bold" FontSize="14"
-                                                BorderThickness="0" Padding="8,3"
-                                                Cursor="Hand" ToolTip="Ukloni ovu stavku sa spiska"/>
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                        </DataGrid.Columns>
-                    </DataGrid>
+                    <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding BasketGroups}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="#B8CDE0" BorderThickness="1" CornerRadius="7" Padding="9" Margin="0,0,0,10" Background="#F5F9FD">
+                                        <StackPanel>
+                                            <DockPanel Margin="2,0,2,7">
+                                                <TextBlock Text="{Binding SupplierName}" FontWeight="Bold" FontSize="14" Foreground="#174D75"/>
+                                                <TextBlock Text="{Binding ItemCount, StringFormat={}{0} stavki}" DockPanel.Dock="Right" Foreground="#526A7D"/>
+                                            </DockPanel>
+                                            <DataGrid ItemsSource="{Binding Items}" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False"
+                                                      HeadersVisibility="Column" GridLinesVisibility="Horizontal" AlternatingRowBackground="#F9F9F9"
+                                                      MinHeight="42" MaxHeight="260">
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="Materijal" Binding="{Binding Draft.Materijal}" Width="*"/>
+                                                    <DataGridTextColumn Header="Nijansa" Binding="{Binding Draft.Nijansa}" Width="75"/>
+                                                    <DataGridTextColumn Header="Količina (unesite)" Binding="{Binding Draft.Kolicina, UpdateSourceTrigger=LostFocus}" Width="110" IsReadOnly="False"/>
+                                                    <DataGridTextColumn Header="Cena po jedinici (din)" Binding="{Binding Draft.CenaPoJedinici}" Width="145" IsReadOnly="True"/>
+                                                    <DataGridTextColumn Header="Rok" Binding="{Binding Draft.RokTrajanja}" Width="100"/>
+                                                    <DataGridTemplateColumn Header="Ukloni" Width="65">
+                                                        <DataGridTemplateColumn.CellTemplate>
+                                                            <DataTemplate>
+                                                                <Button Content="✕"
+                                                                        Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                        CommandParameter="{Binding}"
+                                                                        Background="#FCE8E8" Foreground="#C62828"
+                                                                        FontWeight="Bold" FontSize="14"
+                                                                        BorderThickness="0" Padding="8,3"
+                                                                        Cursor="Hand" ToolTip="Ukloni ovu stavku sa spiska"/>
+                                                            </DataTemplate>
+                                                        </DataGridTemplateColumn.CellTemplate>
+                                                    </DataGridTemplateColumn>
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
                 </Grid>
             </Border>
         </DataTemplate>
