@@ -21,6 +21,8 @@
         <!-- Kontrole u popup prozorima i tabelama koriste iste boje kao aktivna tema. -->
         <Style TargetType="{x:Type CheckBox}">
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource ThemeFieldBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorderBrush}"/>
             <Setter Property="Focusable" Value="True"/>
             <Setter Property="IsHitTestVisible" Value="True"/>
         </Style>
