@@ -49,8 +49,16 @@ public partial class MainViewModel : ObservableObject
         matricaVm.KreirajNabavkuRequested += stavke =>
         {
             nabavkaVm.DodajIzMatrice(stavke);
-            SelectedTab = nabavka;
+
+            // Prvo promeni unutrašnju stranicu, zatim osveži prikaz glavne oblasti.
+            // Ako je oblast Nabavka već aktivna, ponovno dodeljivanje iste kartice
+            // ne izaziva promenu SelectedTab, pa je kratko resetujemo da WPF
+            // ponovo poveže prikaz i grupisanu listu stavki.
             nabavka.SelectedPage = nabavkaVm;
+            if (ReferenceEquals(SelectedTab, nabavka))
+                SelectedTab = null;
+
+            SelectedTab = nabavka;
         };
 
         stanjeVm.DodajUNarudzbinuRequested += async (materialId, materialName, shade, kolicina, jedinica) =>
