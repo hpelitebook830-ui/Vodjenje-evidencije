@@ -20,8 +20,23 @@ public partial class MainWindow : Window
     private readonly IShadeCatalogService _shadeService;
     private string _materialSearchText = string.Empty;
     private bool _isDarkTheme;
-    private readonly HashSet<FrameworkElement> _themeHookedElements = new();
     private readonly string _themeFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DentalInventory", "theme.txt");
+
+    static MainWindow()
+    {
+        // Prati i elemente koji se generišu naknadno (npr. redove tabela i stavke liste).
+        EventManager.RegisterClassHandler(
+            typeof(FrameworkElement),
+            FrameworkElement.LoadedEvent,
+            new RoutedEventHandler(FrameworkElement_Loaded),
+            true);
+    }
+
+    private static void FrameworkElement_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement element && Window.GetWindow(element) is MainWindow window)
+            window.ApplyThemeElement(element);
+    }
 
     public MainWindow()
     {
@@ -114,24 +129,21 @@ public partial class MainWindow : Window
     private void ApplyThemeRecursive(DependencyObject node)
     {
         if (node is FrameworkElement element)
-        {
-            if (!_themeHookedElements.Contains(element))
-            {
-                _themeHookedElements.Add(element);
-                element.Loaded += (_, _) => ApplyThemeRecursive(element);
-            }
-
-            if (!_themeSnapshots.TryGetValue(element, out var snapshot))
-            {
-                snapshot = CaptureThemeSnapshot(element);
-                _themeSnapshots[element] = snapshot;
-            }
-
-            ApplyThemeSnapshot(element, snapshot);
-        }
+            ApplyThemeElement(element);
 
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
             ApplyThemeRecursive(VisualTreeHelper.GetChild(node, i));
+    }
+
+    private void ApplyThemeElement(FrameworkElement element)
+    {
+        if (!_themeSnapshots.TryGetValue(element, out var snapshot))
+        {
+            snapshot = CaptureThemeSnapshot(element);
+            _themeSnapshots[element] = snapshot;
+        }
+
+        ApplyThemeSnapshot(element, snapshot);
     }
 
     private static ThemeElementSnapshot CaptureThemeSnapshot(FrameworkElement element)
