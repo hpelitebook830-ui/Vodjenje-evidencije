@@ -39,7 +39,7 @@ public partial class PocetnaViewModel : TabViewModelBase
     [ObservableProperty] private decimal _nabavkaOvogMeseca;
     [ObservableProperty] private int _materijaliZaNarucivanje;
     [ObservableProperty] private int _ukupnoMaterijala;
-    [ObservableProperty] private decimal _potrosenoOvogMeseca;
+    [ObservableProperty] private int _brojTrosenjaOvogMeseca;
     [ObservableProperty] private string _mesecniPeriod = DateTime.Today.ToString("MMMM yyyy");
 
     public PocetnaViewModel(IInventoryService inventory, IMaterialCatalogService catalog, IProcurementOrderService orders)
@@ -81,9 +81,8 @@ public partial class PocetnaViewModel : TabViewModelBase
         NabavkaOvogMeseca = monthTransactions
             .Where(x => x.Transaction.Tip == TransactionType.Ulaz)
             .Sum(x => x.Transaction.Cena);
-        PotrosenoOvogMeseca = monthTransactions
-            .Where(x => x.Transaction.Tip == TransactionType.Izlaz)
-            .Sum(x => x.Transaction.Kolicina);
+        BrojTrosenjaOvogMeseca = monthTransactions
+            .Count(x => x.Transaction.Tip == TransactionType.Izlaz);
 
         PorudzbineNaCekanju.Clear();
         foreach (var item in otvorene.Take(12))
@@ -105,12 +104,21 @@ public partial class PocetnaViewModel : TabViewModelBase
             .ToDictionary(g => g.Key, g => g.Sum(x => x.Line.RemainingQty));
 
         int reorder = 0;
+        var periodStart = DateTime.Today.AddDays(-90);
         foreach (var material in materials)
         {
-            var group = groupNames.GetValueOrDefault(material.GroupId, "");
-            var stock = await _inventory.GetStockOnHandAsync(material.Name, material.Shade ?? "");
-            var pending = pendingByMaterial.GetValueOrDefault((material.Name, material.Shade ?? ""), 0m);
-            if (material.MinStockLevel > 0 && stock + pending <= material.MinStockLevel)
+            var shade = material.Shade ?? "";
+            var stock = await _inventory.GetStockOnHandAsync(material.Name, shade);
+            var pending = pendingByMaterial.GetValueOrDefault((material.Name, shade), 0m);
+            var consumed90Days = transactions
+                .Where(t => t.Tip == TransactionType.Izlaz && t.Materijal == material.Name && (t.Nijansa ?? "") == shade)
+                .Where(t => DateTime.TryParse(t.Datum, out var dt) && dt >= periodStart && dt <= DateTime.Now)
+                .Sum(t => t.Kolicina);
+            var averageDaily = consumed90Days / 90m;
+            var target = Math.Max(material.MinStockLevel,
+                averageDaily * (Math.Max(0, material.LeadTimeDays) + Math.Max(0, material.CoverageDays) + Math.Max(0, material.SafetyReserveDays))
+                + Math.Max(0, material.ManualSafetyReserveQty));
+            if (target - stock - pending > 0)
                 reorder++;
         }
         MaterijaliZaNarucivanje = reorder;
