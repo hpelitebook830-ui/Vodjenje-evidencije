@@ -426,7 +426,8 @@ public partial class MatricaCenaViewModel : TabViewModelBase
             prazanRed = Redovi.Last();
         }
 
-        var mat = AllMaterials.FirstOrDefault(m => m.Name == materialName);
+        var mat = AllMaterials.FirstOrDefault(m => m.Id == materialId)
+            ?? AllMaterials.FirstOrDefault(m => m.Name == materialName);
         if (mat != null)
         {
             var grupa = Groups.FirstOrDefault(g => g.Id == mat.GroupId);
