@@ -172,6 +172,10 @@
                     <Setter Property="Background" Value="#D6F5D6"/>
                     <Setter Property="BorderBrush" Value="#7FBF7F"/>
                 </DataTrigger>
+                <DataTrigger Binding="{Binding Izabrano}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource ThemeSelectedCellBrush}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource ThemeSelectedCellBorderBrush}"/>
+                </DataTrigger>
             </Style.Triggers>
         </Style>
 
