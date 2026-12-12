@@ -8,6 +8,8 @@ public sealed class MaterialItem
     public string? Shade { get; set; }
     public string Unit { get; set; } = "kom";
     public decimal MinStockLevel { get; set; }
+    // Neaktivan materijal ostaje sačuvan u katalogu i istoriji, ali se ne nudi u svakodnevnom radu.
+    public bool IsActive { get; set; } = true;
     // Parametri pametne nabavke; bezbedne podrazumevane vrednosti za postojeće JSON kataloge.
     public int LeadTimeDays { get; set; } = 5;
     public int CoverageDays { get; set; } = 15;
