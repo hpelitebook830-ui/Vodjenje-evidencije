@@ -94,6 +94,15 @@ public partial class KatalogViewModel : TabViewModelBase
         await LoadAllAsync();
     }
 
+    [RelayCommand]
+    private async Task PromeniAktivnostMaterijalaAsync(MaterialItem? item)
+    {
+        if (item == null) return;
+        item.IsActive = !item.IsActive;
+        await _catalog.UpdateMaterialAsync(item);
+        await LoadAllAsync();
+    }
+
     public async Task ObrisiMaterijalAsync(MaterialItem item)
     {
         await _catalog.DeleteMaterialAsync(item.Id);
