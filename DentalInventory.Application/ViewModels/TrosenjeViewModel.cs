@@ -47,7 +47,7 @@ public partial class TrosenjeViewModel : TabViewModelBase
         foreach (var g in groups) Groups.Add(g);
 
         FilteredMaterials.Clear();
-        foreach (var material in await _catalog.GetMaterialsAsync())
+        foreach (var material in (await _catalog.GetMaterialsAsync()).Where(m => m.IsActive))
             FilteredMaterials.Add(material);
 
         AllShades.Clear();
@@ -64,7 +64,7 @@ public partial class TrosenjeViewModel : TabViewModelBase
 
         if (value != null)
         {
-            var materials = _catalog.GetMaterialsForGroupAsync(value.Id).Result;
+            var materials = _catalog.GetMaterialsForGroupAsync(value.Id).GetAwaiter().GetResult().Where(m => m.IsActive);
             foreach (var m in materials) FilteredMaterials.Add(m);
         }
     }
