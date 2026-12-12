@@ -176,7 +176,7 @@ public partial class MatricaCenaViewModel : TabViewModelBase
         foreach (var group in await _catalog.GetGroupsAsync()) Groups.Add(group);
 
         AllMaterials.Clear();
-        foreach (var material in await _catalog.GetMaterialsAsync()) AllMaterials.Add(material);
+        foreach (var material in (await _catalog.GetMaterialsAsync()).Where(m => m.IsActive)) AllMaterials.Add(material);
 
         AllShades.Clear();
         foreach (var shade in await _shadeService.GetShadesAsync()) AllShades.Add(shade);
@@ -215,7 +215,7 @@ public partial class MatricaCenaViewModel : TabViewModelBase
             foreach (var g in await _catalog.GetGroupsAsync()) Groups.Add(g);
 
             AllMaterials.Clear();
-            foreach (var m in await _catalog.GetMaterialsAsync()) AllMaterials.Add(m);
+            foreach (var m in (await _catalog.GetMaterialsAsync()).Where(m => m.IsActive)) AllMaterials.Add(m);
 
             AllShades.Clear();
             foreach (var s in await _shadeService.GetShadesAsync()) AllShades.Add(s);
