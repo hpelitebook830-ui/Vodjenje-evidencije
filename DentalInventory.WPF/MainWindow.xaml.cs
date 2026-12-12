@@ -144,6 +144,7 @@ public partial class MainWindow : Window
         Resources["ThemeFieldBrush"] = Brush(_isDarkTheme ? "#22334B" : "#FFFFFF");
         Resources["ThemeTextBrush"] = Brush(_isDarkTheme ? "#E8EEF8" : "#172D47");
         Resources["ThemeBorderBrush"] = Brush(_isDarkTheme ? "#3C506B" : "#DCE3EA");
+        Resources["ThemeSelectionBrush"] = Brush(_isDarkTheme ? "#38BDF8" : "#1B6CA8");
 
         if (ThemeToggleButton != null)
             ThemeToggleButton.Content = _isDarkTheme ? "☀ Svetla tema" : "🌙 Tamna tema";
