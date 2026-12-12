@@ -163,7 +163,7 @@ public partial class StanjeViewModel : TabViewModelBase
 
         int dovoljno = 0, priKraju = 0, nedovoljno = 0;
 
-        foreach (var mat in materials)
+        foreach (var mat in materials.Where(m => m.IsActive))
         {
             var grupa = groupDict.TryGetValue(mat.GroupId, out var gn) ? gn : "Nepoznato";
             
@@ -227,7 +227,7 @@ public partial class StanjeViewModel : TabViewModelBase
         _allItems = allItems.OrderBy(i => i.Grupa).ThenBy(i => i.Materijal).ToList();
         ApplyFilter();
 
-        UkupnoMaterijala = materials.Count;
+        UkupnoMaterijala = _allItems.Count;
         DovoljnoNaZalihama = dovoljno;
         PriKrajuNaZalihama = priKraju;
         NedovoljnoNaZalihama = nedovoljno;
