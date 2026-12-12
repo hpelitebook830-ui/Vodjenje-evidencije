@@ -130,9 +130,17 @@ public partial class StanjeViewModel : TabViewModelBase
     }
 
     [RelayCommand]
-    private void DodajUNarudzbinu(WarningVm warning)
+    private void DodajUNarudzbinu(StockItemVm item)
     {
-        DodajUNarudzbinuRequested?.Invoke(warning.MaterialId, warning.Materijal, warning.Nijansa, warning.PredlogZaNabavku, warning.Jedinica);
+        if (item == null) return;
+
+        // Klik na status u tabeli dodaje baš taj materijal u prvi slobodan red Matrice cena.
+        DodajUNarudzbinuRequested?.Invoke(
+            item.MaterialId,
+            item.Materijal,
+            item.Nijansa,
+            item.PredlogZaNabavku,
+            item.Jedinica);
     }
 
     private async Task LoadDataAsync()
