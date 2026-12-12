@@ -832,13 +832,12 @@
 
         <!-- STANJE (Dashboard) -->
         <DataTemplate DataType="{x:Type vm:StanjeViewModel}">
-            <Border Background="White" CornerRadius="5" BorderBrush="#DCE3EA" BorderThickness="1" Padding="15">
+            <Border Background="{DynamicResource ThemeSurfaceBrush}" CornerRadius="12" BorderBrush="{DynamicResource ThemeBorderBrush}" BorderThickness="1" Padding="18">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <TextBlock Text="🧭 Pregled stanja zaliha" FontSize="20" FontWeight="Bold" Foreground="#1B6CA8" Margin="0,0,0,15"/>
@@ -909,10 +908,10 @@
                     </UniformGrid>
 
                     <Border Grid.Row="2" BorderBrush="#DCE3EA" BorderThickness="1" CornerRadius="5">
-                        <DataGrid ItemsSource="{Binding Items}" AutoGenerateColumns="False" IsReadOnly="True" 
-                                  HeadersVisibility="Column" GridLinesVisibility="Horizontal" 
-                                  AlternatingRowBackground="#F9F9F9" Background="White" BorderThickness="0"
-                                  RowHeaderWidth="0">
+                        <DataGrid ItemsSource="{Binding Items}" AutoGenerateColumns="False" IsReadOnly="True"
+                                  HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                                  AlternatingRowBackground="{DynamicResource ThemeFieldBrush}" Background="{DynamicResource ThemeSurfaceBrush}" BorderThickness="0"
+                                  RowHeaderWidth="0" MinRowHeight="42">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Grupa" Binding="{Binding Grupa}" Width="150"/>
                                 <DataGridTextColumn Header="Materijal" Binding="{Binding DisplayName}" Width="*"/>
@@ -921,12 +920,18 @@
                                 <DataGridTextColumn Header="Prosek/dan" Binding="{Binding ProsecnaDnevnaPotrosnja, StringFormat={}{0:0.##}}" Width="90"/>
                                 <DataGridTextColumn Header="Ciljna zaliha" Binding="{Binding CiljnaZaliha, StringFormat={}{0:0.##}}" Width="95"/>
                                 <DataGridTextColumn Header="Već naručeno" Binding="{Binding VecNaruceno}" Width="100"/>
-                                <DataGridTemplateColumn Header="Status" Width="150">
+                                <DataGridTemplateColumn Header="Status · klikni za Matricu cena" Width="210">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
-                                            <Border CornerRadius="3" Padding="5,2" Margin="2">
-                                                <Border.Style>
-                                                    <Style TargetType="Border">
+                                            <Button Content="{Binding StatusText}"
+                                                    Command="{Binding DataContext.DodajUNarudzbinuCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                    CommandParameter="{Binding}"
+                                                    ToolTip="Klikni da dodaš ovaj materijal u Matricu cena"
+                                                    Foreground="White" FontWeight="SemiBold" FontSize="11"
+                                                    Padding="9,6" Margin="2" BorderThickness="0"
+                                                    Cursor="Hand">
+                                                <Button.Style>
+                                                    <Style TargetType="Button">
                                                         <Setter Property="Background" Value="#2E7D32"/>
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding IsNedovoljno}" Value="True">
@@ -940,9 +945,8 @@
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
-                                                </Border.Style>
-                                                <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Center"/>
-                                            </Border>
+                                                </Button.Style>
+                                            </Button>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
@@ -951,74 +955,6 @@
                         </DataGrid>
                     </Border>
 
-                    <Grid Grid.Row="3" Margin="0,15,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-
-                        <Border Grid.Column="0" BorderBrush="#DCE3EA" BorderThickness="1" CornerRadius="5" Padding="10" Margin="0,0,10,0">
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="*"/>
-                                </Grid.RowDefinitions>
-                                <TextBlock Text="🕒 Nedavne aktivnosti" FontWeight="Bold" FontSize="14" Foreground="#1F3A60" Margin="0,0,0,10"/>
-                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" MaxHeight="150">
-                                    <ItemsControl ItemsSource="{Binding Activities}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Grid Margin="0,4">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="80"/>
-                                                        <ColumnDefinition Width="30"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="80"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <TextBlock Text="{Binding Datum}" FontSize="11" Foreground="#546E7A"/>
-                                                    <TextBlock Grid.Column="1" Text="{Binding Ikona}" FontSize="12"/>
-                                                    <TextBlock Grid.Column="2" Text="{Binding Opis}" FontSize="12" TextTrimming="CharacterEllipsis"/>
-                                                    <TextBlock Grid.Column="3" Text="{Binding Kolicina}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right"/>
-                                                </Grid>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
-                            </Grid>
-                        </Border>
-
-                        <Border Grid.Column="1" BorderBrush="#DCE3EA" BorderThickness="1" CornerRadius="5" Padding="10" Background="#FFF8F8">
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="*"/>
-                                </Grid.RowDefinitions>
-                                <TextBlock Text="⚠ Upozorenja i preporuke" FontWeight="Bold" FontSize="14" Foreground="#C62828" Margin="0,0,0,10"/>
-                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" MaxHeight="150">
-                                    <ItemsControl ItemsSource="{Binding Warnings}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Background="#FFEBEE" CornerRadius="3" Padding="8" Margin="0,2">
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="*"/>
-                                                            <ColumnDefinition Width="Auto"/>
-                                                        </Grid.ColumnDefinitions>
-                                                        <TextBlock Text="{Binding Poruka}" FontSize="11" Foreground="#C62828" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                                        <Button Grid.Column="1" Content="➕ Dodaj u narudžbinu" 
-                                                                Command="{Binding DataContext.DodajUNarudzbinuCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                                CommandParameter="{Binding}"
-                                                                Background="#1B6CA8" Foreground="White" Padding="5,2" 
-                                                                BorderThickness="0" FontSize="10" Margin="5,0,0,0"/>
-                                                    </Grid>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
-                            </Grid>
-                        </Border>
-                    </Grid>
                 </Grid>
             </Border>
         </DataTemplate>
