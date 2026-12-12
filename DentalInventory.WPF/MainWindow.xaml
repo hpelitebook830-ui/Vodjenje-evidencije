@@ -161,12 +161,12 @@
 
         <Style x:Key="BestPriceCell" TargetType="Border">
             <Setter Property="BorderThickness" Value="0,0,1,0"/>
-            <Setter Property="BorderBrush" Value="#E0E0E0"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeMatrixCellBorderBrush}"/>
             <Setter Property="Padding" Value="2"/>
             <Setter Property="Background" Value="Transparent"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=ContentPresenter}, Path=(ItemsControl.AlternationIndex)}" Value="1">
-                    <Setter Property="Background" Value="#F9F9F9"/>
+                    <Setter Property="Background" Value="{DynamicResource ThemeMatrixAlternateCellBrush}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding NajboljaCena}" Value="True">
                     <Setter Property="Background" Value="{DynamicResource ThemeSelectedCellBrush}"/>
