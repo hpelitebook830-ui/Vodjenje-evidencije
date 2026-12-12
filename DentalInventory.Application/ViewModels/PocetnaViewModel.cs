@@ -70,6 +70,7 @@ public partial class PocetnaViewModel : TabViewModelBase
         OtvorenePorudzbine = orders.Count(o => o.Lines.Any(l => l.RemainingQty > 0));
         StavkeZaPrijem = otvorene.Count;
         VrednostNaCekanju = otvorene.Sum(x => x.Line.RemainingQty * x.Line.UnitPrice);
+        materials = materials.Where(m => m.IsActive).ToList();
         UkupnoMaterijala = materials.Count;
 
         var monthStart = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
