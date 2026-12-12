@@ -27,20 +27,33 @@
             <Setter Property="Background" Value="{DynamicResource ThemeFieldBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorderBrush}"/>
             <Setter Property="CaretBrush" Value="{DynamicResource ThemeTextBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="9,6"/>
+            <Setter Property="MinHeight" Value="34"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style TargetType="{x:Type ComboBox}">
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
             <Setter Property="Background" Value="{DynamicResource ThemeFieldBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="MinHeight" Value="34"/>
         </Style>
         <Style TargetType="{x:Type DataGrid}">
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
             <Setter Property="Background" Value="{DynamicResource ThemeSurfaceBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="RowBackground" Value="{DynamicResource ThemeSurfaceBrush}"/>
             <Setter Property="AlternatingRowBackground" Value="{DynamicResource ThemeFieldBrush}"/>
             <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource ThemeBorderBrush}"/>
-            <Setter Property="VerticalGridLinesBrush" Value="{DynamicResource ThemeBorderBrush}"/>
+            <Setter Property="VerticalGridLinesBrush" Value="Transparent"/>
+            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+            <Setter Property="RowHeight" Value="36"/>
+            <Setter Property="ColumnHeaderHeight" Value="38"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="CanUserResizeRows" Value="False"/>
         </Style>
         <Style TargetType="{x:Type DataGridRow}">
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
@@ -119,15 +132,62 @@
         </Style>
         <Style TargetType="{x:Type DataGridCell}">
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorderBrush}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="9,5"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style TargetType="{x:Type DataGridColumnHeader}">
             <Setter Property="Background" Value="{DynamicResource ThemeFieldBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <SolidColorBrush x:Key="WarningBrush" Color="#EF6C00"/>
         
+        <!-- Jedinstven, moderan izgled dugmadi bez promene njihovih komandi. -->
+        <Style TargetType="{x:Type Button}">
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="12,7"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="ButtonSurface"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="7"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              RecognizesAccessKey="True"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.88"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.72"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.48"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="StatusButtonStyle" TargetType="Button">
             <Setter Property="Foreground" Value="White"/>
             <Setter Property="FontFamily" Value="Segoe UI"/>
@@ -151,7 +211,7 @@
             <Setter Property="BorderThickness" Value="0,0,0,1"/>
             <Setter Property="BorderBrush" Value="#E0E0E0"/>
             <Setter Property="Padding" Value="2"/>
-            <Setter Property="Background" Value="White"/>
+            <Setter Property="Background" Value="{DynamicResource ThemeSurfaceBrush}"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsParanRed}" Value="True">
                     <Setter Property="Background" Value="#F2F5F8"/>
@@ -213,14 +273,14 @@
 
         <Style x:Key="DashboardCard" TargetType="Border">
             <Setter Property="Background" Value="White"/>
-            <Setter Property="BorderBrush" Value="#DCE3EA"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="12"/>
             <Setter Property="Padding" Value="15"/>
             <Setter Property="Margin" Value="0,0,10,0"/>
             <Setter Property="MinWidth" Value="0"/>
-            <Setter Property="Padding" Value="7"/>
-            <Setter Property="Margin" Value="3,0,3,0"/>
+            <Setter Property="Padding" Value="12"/>
+            <Setter Property="Margin" Value="4,0,4,0"/>
         </Style>
         <Style x:Key="DashboardCardBlue" TargetType="Border" BasedOn="{StaticResource DashboardCard}"><Setter Property="Background" Value="#EAF3FC"/></Style>
         <Style x:Key="DashboardCardGreen" TargetType="Border" BasedOn="{StaticResource DashboardCard}"><Setter Property="Background" Value="#EAF5EE"/></Style>
@@ -323,7 +383,7 @@
 
         <!-- Glavne oblasti su jasno razdvojene u bočnoj navigaciji. -->
         <DataTemplate DataType="{x:Type vm:MainSectionViewModel}">
-            <Border Background="White" CornerRadius="5" BorderBrush="#DCE3EA" BorderThickness="1" Padding="12">
+            <Border Background="{DynamicResource ThemeSurfaceBrush}" CornerRadius="12" BorderBrush="{DynamicResource ThemeBorderBrush}" BorderThickness="1" Padding="16">
                 <TabControl ItemsSource="{Binding Pages}"
                             SelectedItem="{Binding SelectedPage}"
                             TabStripPlacement="Top"
@@ -341,7 +401,7 @@
 
         <!-- Matrica Cena -->
         <DataTemplate DataType="{x:Type vm:MatricaCenaViewModel}">
-            <Border Background="White" CornerRadius="5" BorderBrush="#DCE3EA" BorderThickness="1" Padding="15">
+            <Border Background="{DynamicResource ThemeSurfaceBrush}" CornerRadius="12" BorderBrush="{DynamicResource ThemeBorderBrush}" BorderThickness="1" Padding="18">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -498,7 +558,7 @@
 
         <!-- NABAVKA: izbor materijala direktno, bez prethodnog biranja grupe. -->
         <DataTemplate DataType="{x:Type vm:NabavkaViewModel}">
-            <Border Background="White" CornerRadius="5" BorderBrush="#DCE3EA" BorderThickness="1" Padding="18">
+            <Border Background="{DynamicResource ThemeSurfaceBrush}" CornerRadius="12" BorderBrush="{DynamicResource ThemeBorderBrush}" BorderThickness="1" Padding="20">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/>
@@ -611,7 +671,7 @@
 
         <!-- ISTORIJA -->
         <DataTemplate DataType="{x:Type vm:IstorijaViewModel}">
-            <Border Background="White" CornerRadius="5" BorderBrush="#DCE3EA" BorderThickness="1" Padding="15">
+            <Border Background="{DynamicResource ThemeSurfaceBrush}" CornerRadius="12" BorderBrush="{DynamicResource ThemeBorderBrush}" BorderThickness="1" Padding="18">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -658,7 +718,7 @@
 
         <!-- NOVA POCETNA - operativni dashboard -->
         <DataTemplate DataType="{x:Type vm:PocetnaViewModel}">
-            <Border Background="#F3F6FA" CornerRadius="8" Padding="18">
+            <Border Background="{DynamicResource ThemeFieldBrush}" CornerRadius="12" Padding="20">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <DockPanel Margin="0,0,0,16">
@@ -1200,7 +1260,7 @@
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type vm:TabViewModelBase}">
-            <Border Background="White" CornerRadius="5" BorderBrush="#DCE3EA" BorderThickness="1">
+            <Border Background="{DynamicResource ThemeSurfaceBrush}" CornerRadius="12" BorderBrush="{DynamicResource ThemeBorderBrush}" BorderThickness="1">
                 <TextBlock Text="{Binding Title}" FontSize="24" Foreground="#546E7A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
         </DataTemplate>
@@ -1218,7 +1278,7 @@
                 <ColumnDefinition Width="34"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <Border Grid.Column="0" Background="#172D47" Padding="8">
+            <Border Grid.Column="0" Background="#172D47" Padding="10">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="DENTAL INVENTORY" Foreground="#D7E6F5"
                                FontSize="11" FontWeight="Bold" Margin="10,12,8,8"/>
@@ -1256,7 +1316,7 @@
                         </ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <Border x:Name="NavTile" Background="#EAF3FC" CornerRadius="6" Padding="12,13">
+                                <Border x:Name="NavTile" Background="#EAF3FC" CornerRadius="9" Padding="13,14">
                                     <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
                                                Foreground="#20364D" TextWrapping="Wrap"/>
                                 </Border>
@@ -1282,7 +1342,7 @@
             <ContentControl x:Name="MainContentHost" Grid.Column="2" Content="{Binding SelectedTab}" Margin="10,10,12,10" Loaded="MainContentHost_Loaded"/>
         </Grid>
 
-        <Border Grid.Row="1" Background="{StaticResource HeaderBrush}" Padding="10,0">
+        <Border Grid.Row="1" Background="{StaticResource HeaderBrush}" Padding="14,0">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
