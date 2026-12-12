@@ -145,8 +145,10 @@ public partial class MainWindow : Window
         Resources["ThemeTextBrush"] = Brush(_isDarkTheme ? "#E8EEF8" : "#172D47");
         Resources["ThemeBorderBrush"] = Brush(_isDarkTheme ? "#3C506B" : "#DCE3EA");
         Resources["ThemeSelectionBrush"] = Brush(_isDarkTheme ? "#38BDF8" : "#1B6CA8");
-        Resources["ThemeSelectedCellBrush"] = Brush(_isDarkTheme ? "#24543D" : "#D6F5D6");
-        Resources["ThemeSelectedCellBorderBrush"] = Brush(_isDarkTheme ? "#4F9B70" : "#7FBF7F");
+        Resources["ThemeSelectedCellBrush"] = Brush(_isDarkTheme ? "#236B45" : "#D6F5D6");
+        Resources["ThemeSelectedCellBorderBrush"] = Brush(_isDarkTheme ? "#65D995" : "#7FBF7F");
+        Resources["ThemeMatrixAlternateCellBrush"] = Brush(_isDarkTheme ? "#22334B" : "#F9F9F9");
+        Resources["ThemeMatrixCellBorderBrush"] = Brush(_isDarkTheme ? "#3C506B" : "#E0E0E0");
 
         if (ThemeToggleButton != null)
             ThemeToggleButton.Content = _isDarkTheme ? "☀ Svetla tema" : "🌙 Tamna tema";
@@ -183,6 +185,12 @@ public partial class MainWindow : Window
 
     private void ApplyThemeElement(FrameworkElement element)
     {
+        // BestPriceCell ima sopstvene DataTrigger-e za najnižu cenu.
+        // Ne postavljamo lokalnu pozadinu preko njih; oni koriste dinamičke resurse teme.
+        if (element is Border bestPriceBorder
+            && ReferenceEquals(bestPriceBorder.Style, TryFindResource("BestPriceCell")))
+            return;
+
         if (!_themeSnapshots.TryGetValue(element, out var snapshot))
         {
             snapshot = CaptureThemeSnapshot(element);
