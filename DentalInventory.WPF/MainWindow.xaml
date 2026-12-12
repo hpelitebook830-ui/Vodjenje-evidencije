@@ -718,10 +718,15 @@
 
         <!-- NOVA POCETNA - operativni dashboard -->
         <DataTemplate DataType="{x:Type vm:PocetnaViewModel}">
-            <Border Background="{DynamicResource ThemeFieldBrush}" CornerRadius="12" Padding="20">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel>
-                        <DockPanel Margin="0,0,0,16">
+            <Border Background="{DynamicResource ThemeFieldBrush}" CornerRadius="12" Padding="20" ClipToBounds="True">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                        <DockPanel Grid.Row="0" Margin="0,0,0,16">
                             <StackPanel>
                                 <TextBlock Text="Dobrodošli u DentalInventory" FontSize="25" FontWeight="Bold" Foreground="#172D47"/>
                                 <TextBlock Text="Brz pregled nabavke, prijema robe i potrošnje" FontSize="13" Foreground="#64748B" Margin="0,4,0,0"/>
@@ -729,7 +734,7 @@
                             <TextBlock DockPanel.Dock="Right" Text="{Binding MesecniPeriod}" FontSize="13" FontWeight="SemiBold" Foreground="#546E7A" VerticalAlignment="Center"/>
                         </DockPanel>
 
-                        <UniformGrid Columns="4" Rows="1" Margin="0,0,0,16">
+                        <UniformGrid Grid.Row="1" Columns="4" Rows="1" Margin="0,0,0,16">
                             <Border Background="#EAF3FC" CornerRadius="9" Padding="15" Margin="0,0,10,0">
                                 <StackPanel>
                                     <TextBlock Text="Porudžbine koje čekamo" Foreground="#42617E" FontSize="12" TextWrapping="Wrap"/>
@@ -760,7 +765,7 @@
                             </Border>
                         </UniformGrid>
 
-                        <Grid>
+                        <Grid Grid.Row="2" MinHeight="300">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="1.55*"/>
                                 <ColumnDefinition Width="1*"/>
@@ -828,11 +833,10 @@
                             </Border>
                         </Grid>
 
-                        <Border Background="#EAF3FC" CornerRadius="8" Padding="12" Margin="0,14,0,0">
+                        <Border Grid.Row="3" Background="#EAF3FC" CornerRadius="8" Padding="12" Margin="0,14,0,0">
                             <TextBlock Text="{Binding BrojTrosenjaOvogMeseca, StringFormat='Evidentirana trošenja ovog meseca: {0} stavki'}" Foreground="#315675" FontSize="12" FontWeight="SemiBold"/>
                         </Border>
-                    </StackPanel>
-                </ScrollViewer>
+                </Grid>
             </Border>
         </DataTemplate>
 
@@ -1042,22 +1046,22 @@
 
         <!-- Katalog -->
         <DataTemplate DataType="{x:Type vm:KatalogViewModel}">
-            <Border Background="White" CornerRadius="5" BorderBrush="#DCE3EA" BorderThickness="1" Padding="15">
+            <Border Background="{DynamicResource ThemeSurfaceBrush}" CornerRadius="12" BorderBrush="{DynamicResource ThemeBorderBrush}" BorderThickness="1" Padding="18">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <TextBlock Text="📋 Katalog" FontSize="20" FontWeight="Bold" Foreground="#1B6CA8" Margin="0,0,0,15"/>
+                    <TextBlock Text="📋 Katalog materijala i dobavljača" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource ThemeTextBrush}" Margin="0,0,0,15"/>
                     
-                    <TabControl Grid.Row="1">
+                    <TabControl Grid.Row="1" Background="{DynamicResource ThemeSurfaceBrush}" Foreground="{DynamicResource ThemeTextBrush}">
                         <TabItem Header="Dobavljači">
                             <Grid Margin="10">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <ListBox x:Name="LstDobavljaci" SelectedItem="{Binding SelectedSupplier}" Margin="0,0,10,0" Height="400">
+                                <ListBox x:Name="LstDobavljaci" SelectedItem="{Binding SelectedSupplier}" Margin="0,0,10,0" Height="400" Background="{DynamicResource ThemeFieldBrush}" Foreground="{DynamicResource ThemeTextBrush}" BorderBrush="{DynamicResource ThemeBorderBrush}">
                                     <ListBox.Resources>
                                         <CollectionViewSource x:Key="SuppliersView" Source="{Binding Suppliers}">
                                             <CollectionViewSource.SortDescriptions>
@@ -1070,7 +1074,11 @@
                                     </ListBox.ItemsSource>
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding Name}"/>
+                                            <StackPanel Margin="4,3">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextBrush}"/>
+                                                <TextBlock Text="{Binding Address}" FontSize="11" Foreground="{DynamicResource ThemeTextBrush}" Opacity="0.78"/>
+                                                <TextBlock Text="{Binding Phone}" FontSize="11" Foreground="{DynamicResource ThemeTextBrush}" Opacity="0.78"/>
+                                            </StackPanel>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
@@ -1102,7 +1110,7 @@
                                 <TextBox x:Name="txtPretragaMaterijala" Grid.Row="0" Grid.Column="0" TextChanged="PretragaMaterijala_TextChanged"
                                          Margin="0,0,10,8" Padding="8" FontSize="13"
                                          ToolTip="Pretraži materijale po nazivu ili grupi"/>
-                                <DataGrid Grid.Row="1" x:Name="DgMaterijali" SelectedItem="{Binding SelectedMaterial, Mode=TwoWay}" PreviewMouseRightButtonDown="DgMaterijali_PreviewMouseRightButtonDown" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" Height="400">
+                                <DataGrid Grid.Row="1" x:Name="DgMaterijali" SelectedItem="{Binding SelectedMaterial, Mode=TwoWay}" PreviewMouseRightButtonDown="DgMaterijali_PreviewMouseRightButtonDown" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" Height="400" Background="{DynamicResource ThemeSurfaceBrush}" Foreground="{DynamicResource ThemeTextBrush}" RowBackground="{DynamicResource ThemeSurfaceBrush}" AlternatingRowBackground="{DynamicResource ThemeFieldBrush}" BorderBrush="{DynamicResource ThemeBorderBrush}">
                                     <DataGrid.ContextMenu>
                                         <ContextMenu>
                                             <MenuItem Header="✏ Izmeni materijal" Click="IzmeniMaterijal_Click"/>
@@ -1116,7 +1124,7 @@
                                         <GroupStyle>
                                             <GroupStyle.HeaderTemplate>
                                                 <DataTemplate>
-                                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" Background="#E4EAF0" Padding="5"/>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" Background="{DynamicResource ThemeFieldBrush}" Foreground="{DynamicResource ThemeTextBrush}" Padding="7"/>
                                                 </DataTemplate>
                                             </GroupStyle.HeaderTemplate>
                                         </GroupStyle>
