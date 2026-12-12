@@ -69,10 +69,20 @@ public partial class KatalogViewModel : TabViewModelBase
         await LoadAllAsync();
     }
 
-    public async Task DodajDobavljacaAsync(string naziv)
+    public async Task DodajDobavljacaAsync(SupplierColumn dobavljac)
     {
-        if (string.IsNullOrWhiteSpace(naziv)) return;
-        await _supplierService.AddSupplierAsync(naziv.Trim());
+        if (string.IsNullOrWhiteSpace(dobavljac.Name)) return;
+        var added = await _supplierService.AddSupplierAsync(dobavljac.Name.Trim());
+        added.Address = dobavljac.Address;
+        added.Phone = dobavljac.Phone;
+        added.Email = dobavljac.Email;
+        added.ContactPerson = dobavljac.ContactPerson;
+        added.TaxNumber = dobavljac.TaxNumber;
+        added.RegistrationNumber = dobavljac.RegistrationNumber;
+        added.BankAccount = dobavljac.BankAccount;
+        added.Website = dobavljac.Website;
+        added.Notes = dobavljac.Notes;
+        await _supplierService.UpdateSupplierAsync(added);
         await LoadAllAsync();
     }
 
