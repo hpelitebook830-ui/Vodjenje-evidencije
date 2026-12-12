@@ -714,6 +714,8 @@ internal sealed class DobavljacDialog : Window
     private readonly TextBox _website = new();
     private readonly TextBox _notes = new();
     private readonly SupplierColumn? _existing;
+    private readonly TextBlock _heading;
+    private readonly List<TextBlock> _labels = new();
 
     public SupplierColumn? Rezultat { get; private set; }
 
@@ -741,13 +743,13 @@ internal sealed class DobavljacDialog : Window
         _notes.Text = supplier?.Notes ?? string.Empty;
 
         var root = new DockPanel { Margin = new Thickness(20) };
-        var heading = new TextBlock
+        _heading = new TextBlock
         {
             Text = "Poslovni i kontakt podaci", FontSize = 20, FontWeight = FontWeights.Bold,
             Margin = new Thickness(0, 0, 0, 14), Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(24, 49, 79))
         };
-        DockPanel.SetDock(heading, Dock.Top);
-        root.Children.Add(heading);
+        DockPanel.SetDock(_heading, Dock.Top);
+        root.Children.Add(_heading);
 
         var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
         var save = new Button { Content = "Sačuvaj", Width = 120, Height = 36, Margin = new Thickness(0, 0, 8, 0), IsDefault = true };
@@ -775,12 +777,39 @@ internal sealed class DobavljacDialog : Window
         var scroll = new ScrollViewer { Content = form, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         root.Children.Add(scroll);
         Content = root;
+        Loaded += (_, _) => ApplyOwnerTheme();
     }
 
-    private static void AddField(Grid grid, string label, TextBox box, int row, int column)
+    private void ApplyOwnerTheme()
+    {
+        if (Owner == null) return;
+        if (Owner.TryFindResource("ThemeSurfaceBrush") is System.Windows.Media.Brush surface) Background = surface;
+        var field = Owner.TryFindResource("ThemeFieldBrush") as System.Windows.Media.Brush;
+        var text = Owner.TryFindResource("ThemeTextBrush") as System.Windows.Media.Brush;
+        var border = Owner.TryFindResource("ThemeBorderBrush") as System.Windows.Media.Brush;
+        if (text != null)
+        {
+            _heading.Foreground = text;
+            foreach (var label in _labels) label.Foreground = text;
+            foreach (var box in new[] { _name, _address, _phone, _email, _contact, _pib, _maticni, _racun, _website, _notes })
+            {
+                box.Foreground = text;
+                box.CaretBrush = text;
+            }
+        }
+        foreach (var box in new[] { _name, _address, _phone, _email, _contact, _pib, _maticni, _racun, _website, _notes })
+        {
+            if (field != null) box.Background = field;
+            if (border != null) box.BorderBrush = border;
+        }
+    }
+
+    private void AddField(Grid grid, string label, TextBox box, int row, int column)
     {
         var panel = new StackPanel { Margin = new Thickness(column == 0 ? 0 : 10, 0, column == 0 ? 10 : 0, 12) };
-        panel.Children.Add(new TextBlock { Text = label, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 5), Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(48, 65, 84)) });
+        var labelBlock = new TextBlock { Text = label, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 5), Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(48, 65, 84)) };
+        _labels.Add(labelBlock);
+        panel.Children.Add(labelBlock);
         box.MinHeight = 34;
         box.Padding = new Thickness(9, 6, 9, 6);
         box.BorderThickness = new Thickness(1);
