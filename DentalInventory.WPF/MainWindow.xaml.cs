@@ -486,12 +486,12 @@ public partial class MainWindow : Window
 
     private async void DodajDobavljaca_Click(object sender, RoutedEventArgs e)
     {
-        var dijalog = new InputDialog("Novi dobavljač", "Unesite naziv dobavljača:") { Owner = this };
-        if (dijalog.ShowDialog() == true && !string.IsNullOrWhiteSpace(dijalog.UnetaVrednost))
-        {
-            var katalog = GetKatalog();
-            if (katalog != null) await katalog.DodajDobavljacaAsync(dijalog.UnetaVrednost);
-        }
+        var katalog = GetKatalog();
+        if (katalog == null) return;
+
+        var dijalog = new DobavljacDialog { Owner = this };
+        if (dijalog.ShowDialog() == true && dijalog.Rezultat != null)
+            await katalog.DodajDobavljacaAsync(dijalog.Rezultat);
     }
 
     private async void DodajNijansu_Click(object sender, RoutedEventArgs e)
@@ -529,16 +529,26 @@ public partial class MainWindow : Window
     private async void IzmeniDobavljaca_Click(object sender, RoutedEventArgs e)
     {
         var katalog = GetKatalog();
-        if (katalog?.SelectedSupplier == null) 
-        { 
-            MessageBox.Show("Izaberite dobavljača.", "Info", MessageBoxButton.OK, MessageBoxImage.Information); 
-            return; 
+        if (katalog?.SelectedSupplier == null)
+        {
+            MessageBox.Show("Izaberite dobavljača.", "Info", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
         }
 
-        var dijalog = new InputDialog("Izmena dobavljača", "Naziv dobavljača:", katalog.SelectedSupplier.Name) { Owner = this };
-        if (dijalog.ShowDialog() == true && !string.IsNullOrWhiteSpace(dijalog.UnetaVrednost))
+        var dijalog = new DobavljacDialog(katalog.SelectedSupplier) { Owner = this };
+        if (dijalog.ShowDialog() == true && dijalog.Rezultat != null)
         {
-            katalog.SelectedSupplier.Name = dijalog.UnetaVrednost;
+            var supplier = dijalog.Rezultat;
+            katalog.SelectedSupplier.Name = supplier.Name;
+            katalog.SelectedSupplier.Address = supplier.Address;
+            katalog.SelectedSupplier.Phone = supplier.Phone;
+            katalog.SelectedSupplier.Email = supplier.Email;
+            katalog.SelectedSupplier.ContactPerson = supplier.ContactPerson;
+            katalog.SelectedSupplier.TaxNumber = supplier.TaxNumber;
+            katalog.SelectedSupplier.RegistrationNumber = supplier.RegistrationNumber;
+            katalog.SelectedSupplier.BankAccount = supplier.BankAccount;
+            katalog.SelectedSupplier.Website = supplier.Website;
+            katalog.SelectedSupplier.Notes = supplier.Notes;
             await _supplierService.UpdateSupplierAsync(katalog.SelectedSupplier);
             await katalog.LoadAllAsync();
         }
@@ -687,5 +697,124 @@ public partial class MainWindow : Window
         {
             await katalog.ObrisiMaterijalAsync(katalog.SelectedMaterial);
         }
+    }
+}
+
+/// <summary>Unos i izmena osnovnih poslovnih podataka dobavljača.</summary>
+internal sealed class DobavljacDialog : Window
+{
+    private readonly TextBox _name = new();
+    private readonly TextBox _address = new();
+    private readonly TextBox _phone = new();
+    private readonly TextBox _email = new();
+    private readonly TextBox _contact = new();
+    private readonly TextBox _pib = new();
+    private readonly TextBox _maticni = new();
+    private readonly TextBox _racun = new();
+    private readonly TextBox _website = new();
+    private readonly TextBox _notes = new();
+    private readonly SupplierColumn? _existing;
+
+    public SupplierColumn? Rezultat { get; private set; }
+
+    public DobavljacDialog(SupplierColumn? supplier = null)
+    {
+        _existing = supplier;
+        Title = supplier == null ? "Novi dobavljač" : "Podaci o dobavljaču";
+        Width = 720;
+        Height = 680;
+        MinWidth = 650;
+        MinHeight = 580;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        ResizeMode = ResizeMode.CanResize;
+        Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(245, 248, 252));
+
+        _name.Text = supplier?.Name ?? string.Empty;
+        _address.Text = supplier?.Address ?? string.Empty;
+        _phone.Text = supplier?.Phone ?? string.Empty;
+        _email.Text = supplier?.Email ?? string.Empty;
+        _contact.Text = supplier?.ContactPerson ?? string.Empty;
+        _pib.Text = supplier?.TaxNumber ?? string.Empty;
+        _maticni.Text = supplier?.RegistrationNumber ?? string.Empty;
+        _racun.Text = supplier?.BankAccount ?? string.Empty;
+        _website.Text = supplier?.Website ?? string.Empty;
+        _notes.Text = supplier?.Notes ?? string.Empty;
+
+        var root = new DockPanel { Margin = new Thickness(20) };
+        var heading = new TextBlock
+        {
+            Text = "Poslovni i kontakt podaci", FontSize = 20, FontWeight = FontWeights.Bold,
+            Margin = new Thickness(0, 0, 0, 14), Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(24, 49, 79))
+        };
+        DockPanel.SetDock(heading, Dock.Top);
+        root.Children.Add(heading);
+
+        var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
+        var save = new Button { Content = "Sačuvaj", Width = 120, Height = 36, Margin = new Thickness(0, 0, 8, 0), IsDefault = true };
+        var cancel = new Button { Content = "Otkaži", Width = 100, Height = 36, IsCancel = true };
+        save.Click += (_, _) => SaveResult();
+        footer.Children.Add(save);
+        footer.Children.Add(cancel);
+        DockPanel.SetDock(footer, Dock.Bottom);
+        root.Children.Add(footer);
+
+        var form = new Grid();
+        form.ColumnDefinitions.Add(new ColumnDefinition());
+        form.ColumnDefinitions.Add(new ColumnDefinition());
+        for (int i = 0; i < 5; i++) form.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        AddField(form, "Naziv dobavljača *", _name, 0, 0);
+        AddField(form, "Adresa", _address, 0, 1);
+        AddField(form, "Telefon", _phone, 1, 0);
+        AddField(form, "E-mail", _email, 1, 1);
+        AddField(form, "Kontakt osoba", _contact, 2, 0);
+        AddField(form, "PIB", _pib, 2, 1);
+        AddField(form, "Matični broj", _maticni, 3, 0);
+        AddField(form, "Žiro račun", _racun, 3, 1);
+        AddField(form, "Internet stranica", _website, 4, 0);
+        AddField(form, "Napomena", _notes, 4, 1);
+        var scroll = new ScrollViewer { Content = form, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        root.Children.Add(scroll);
+        Content = root;
+    }
+
+    private static void AddField(Grid grid, string label, TextBox box, int row, int column)
+    {
+        var panel = new StackPanel { Margin = new Thickness(column == 0 ? 0 : 10, 0, column == 0 ? 10 : 0, 12) };
+        panel.Children.Add(new TextBlock { Text = label, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 5), Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(48, 65, 84)) });
+        box.MinHeight = 34;
+        box.Padding = new Thickness(9, 6, 9, 6);
+        box.BorderThickness = new Thickness(1);
+        box.BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(205, 216, 229));
+        panel.Children.Add(box);
+        Grid.SetRow(panel, row);
+        Grid.SetColumn(panel, column);
+        grid.Children.Add(panel);
+    }
+
+    private void SaveResult()
+    {
+        if (string.IsNullOrWhiteSpace(_name.Text))
+        {
+            MessageBox.Show(this, "Unesite naziv dobavljača.", "Nedostaje naziv", MessageBoxButton.OK, MessageBoxImage.Warning);
+            _name.Focus();
+            return;
+        }
+
+        Rezultat = new SupplierColumn
+        {
+            Id = _existing?.Id ?? Guid.NewGuid(),
+            SortOrder = _existing?.SortOrder ?? 0,
+            Name = _name.Text.Trim(),
+            Address = _address.Text.Trim(),
+            Phone = _phone.Text.Trim(),
+            Email = _email.Text.Trim(),
+            ContactPerson = _contact.Text.Trim(),
+            TaxNumber = _pib.Text.Trim(),
+            RegistrationNumber = _maticni.Text.Trim(),
+            BankAccount = _racun.Text.Trim(),
+            Website = _website.Text.Trim(),
+            Notes = _notes.Text.Trim()
+        };
+        DialogResult = true;
     }
 }
