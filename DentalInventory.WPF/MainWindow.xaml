@@ -1078,6 +1078,10 @@
                                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource ThemeTextBrush}"/>
                                                 <TextBlock Text="{Binding Address}" FontSize="11" Foreground="{DynamicResource ThemeTextBrush}" Opacity="0.78"/>
                                                 <TextBlock Text="{Binding Phone}" FontSize="11" Foreground="{DynamicResource ThemeTextBrush}" Opacity="0.78"/>
+                                                <TextBlock Text="{Binding Email}" FontSize="11" Foreground="{DynamicResource ThemeTextBrush}" Opacity="0.78"/>
+                                                <TextBlock Text="{Binding TaxNumber, StringFormat='PIB: {0}'}" FontSize="11" Foreground="{DynamicResource ThemeTextBrush}" Opacity="0.78"/>
+                                                <TextBlock Text="{Binding RegistrationNumber, StringFormat='Matični broj: {0}'}" FontSize="11" Foreground="{DynamicResource ThemeTextBrush}" Opacity="0.78"/>
+                                                <TextBlock Text="{Binding BankAccount, StringFormat='Žiro račun: {0}'}" FontSize="11" Foreground="{DynamicResource ThemeTextBrush}" Opacity="0.78"/>
                                             </StackPanel>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
@@ -1171,7 +1175,7 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <ListBox x:Name="LstGrupe" SelectedItem="{Binding SelectedGroup}" Margin="0,0,10,0" Height="400">
+                                <ListBox x:Name="LstGrupe" SelectedItem="{Binding SelectedGroup}" Margin="0,0,10,0" Height="400" Background="{DynamicResource ThemeFieldBrush}" Foreground="{DynamicResource ThemeTextBrush}" BorderBrush="{DynamicResource ThemeBorderBrush}">
                                     <ListBox.Resources>
                                         <CollectionViewSource x:Key="GroupsView" Source="{Binding Groups}">
                                             <CollectionViewSource.SortDescriptions>
@@ -1202,7 +1206,7 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <ListBox x:Name="LstNijanse" SelectedItem="{Binding SelectedShade}" Margin="0,0,10,0" Height="400">
+                                <ListBox x:Name="LstNijanse" SelectedItem="{Binding SelectedShade}" Margin="0,0,10,0" Height="400" Background="{DynamicResource ThemeFieldBrush}" Foreground="{DynamicResource ThemeTextBrush}" BorderBrush="{DynamicResource ThemeBorderBrush}">
                                     <ListBox.Resources>
                                         <CollectionViewSource x:Key="ShadesView" Source="{Binding Shades}">
                                             <CollectionViewSource.SortDescriptions>
