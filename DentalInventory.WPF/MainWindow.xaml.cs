@@ -139,12 +139,16 @@ public partial class MainWindow : Window
     {
         if (!IsLoaded) return;
 
-        Background = Brush(_isDarkTheme ? "#0D1728" : "#F3F6FA");
-        Resources["ThemeSurfaceBrush"] = Brush(_isDarkTheme ? "#18263A" : "#FFFFFF");
-        Resources["ThemeFieldBrush"] = Brush(_isDarkTheme ? "#22334B" : "#FFFFFF");
+        Background = Brush(_isDarkTheme ? "#0B1424" : "#F3F7FC");
+        Resources["ThemeSurfaceBrush"] = Brush(_isDarkTheme ? "#15263C" : "#FFFFFF");
+        Resources["ThemeFieldBrush"] = Brush(_isDarkTheme ? "#20334C" : "#F5F8FC");
         Resources["ThemeTextBrush"] = Brush(_isDarkTheme ? "#E8EEF8" : "#172D47");
-        Resources["ThemeBorderBrush"] = Brush(_isDarkTheme ? "#3C506B" : "#DCE3EA");
-        Resources["ThemeSelectionBrush"] = Brush(_isDarkTheme ? "#38BDF8" : "#1B6CA8");
+        Resources["ThemeBorderBrush"] = Brush(_isDarkTheme ? "#344B68" : "#D8E2EF");
+        Resources["ThemeSelectionBrush"] = Brush(_isDarkTheme ? "#38BDF8" : "#1769C2");
+        Resources["ThemeSidebarBrush"] = Brush(_isDarkTheme ? "#101F33" : "#FFFFFF");
+        Resources["ThemeSidebarTileBrush"] = Brush(_isDarkTheme ? "#1B304A" : "#EEF4FC");
+        Resources["ThemeSidebarTextBrush"] = Brush(_isDarkTheme ? "#DCE8F8" : "#18314F");
+        Resources["ThemeFooterBrush"] = Brush(_isDarkTheme ? "#0C1B30" : "#183B63");
         Resources["ThemeSelectedCellBrush"] = Brush(_isDarkTheme ? "#236B45" : "#D6F5D6");
         Resources["ThemeSelectedCellBorderBrush"] = Brush(_isDarkTheme ? "#65D995" : "#7FBF7F");
         Resources["ThemeMatrixAlternateCellBrush"] = Brush(_isDarkTheme ? "#22334B" : "#F9F9F9");
