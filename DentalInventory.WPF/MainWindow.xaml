@@ -770,7 +770,7 @@
                                     <TextBlock Text="🛒 Porudžbine koje čekamo" FontSize="17" FontWeight="Bold" Foreground="#1F3A60" Margin="0,0,0,10"/>
                                     <DataGrid ItemsSource="{Binding PorudzbineNaCekanju}" AutoGenerateColumns="False" IsReadOnly="True"
                                               HeadersVisibility="Column" GridLinesVisibility="Horizontal" RowHeaderWidth="0"
-                                              CanUserAddRows="False" Height="300" MaxHeight="300" VerticalScrollBarVisibility="Auto" Background="White" BorderThickness="0">
+                                              CanUserAddRows="False" Height="300" MaxHeight="300" ScrollViewer.VerticalScrollBarVisibility="Auto" Background="White" BorderThickness="0">
                                         <DataGrid.Columns>
                                             <DataGridTextColumn Header="Dobavljač" Binding="{Binding Dobavljac}" Width="*"/>
                                             <DataGridTextColumn Header="Narudžbina" Binding="{Binding Narudzbina}" Width="100"/>
