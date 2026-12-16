@@ -5,7 +5,7 @@ namespace DentalInventory.Infrastructure.Json;
 
 /// <summary>
 /// Ekvivalent Python <c>ucitaj_json</c> / <c>sacuvaj_json</c>.
-/// Tolerantno na greške — vraća default ako fajl ne postoji ili je neispravan.
+/// Početna vrednost važi samo kada datoteka ne postoji.
 /// </summary>
 public static class JsonStore
 {
@@ -21,25 +21,22 @@ public static class JsonStore
     {
         try
         {
-            if (!File.Exists(path)) return defaultValue;
             var json = File.ReadAllText(path, System.Text.Encoding.UTF8);
-            if (string.IsNullOrWhiteSpace(json)) return defaultValue;
-            return JsonSerializer.Deserialize<T>(json, Options) ?? defaultValue;
+            return JsonSerializer.Deserialize<T>(json, Options)
+                ?? throw new JsonException("Neočekivana null vrednost.");
         }
-        catch (JsonException)
+        catch (FileNotFoundException) { return defaultValue; }
+        catch (DirectoryNotFoundException) { return defaultValue; }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
-            return defaultValue;
-        }
-        catch (IOException)
-        {
-            return defaultValue;
+            throw new InvalidDataException(
+                $"Ne mogu da učitam {path}. Proverite datoteku i rezervnu kopiju. Original je sačuvan.", ex);
         }
     }
 
     public static void Save<T>(string path, T data)
     {
-        var json = JsonSerializer.Serialize(data, Options);
-        File.WriteAllText(path, json, System.Text.Encoding.UTF8);
+        SaveAtomic(path, data);
     }
 
     /// <summary>Atomsko pisanje — piše u .tmp pa premešta, da ne ostane polovičan fajl ako padne struja.</summary>
