@@ -110,7 +110,7 @@ public partial class NabavkaViewModel : TabViewModelBase
         foreach (var g in groups) Groups.Add(g);
 
         FilteredMaterials.Clear();
-        foreach (var material in await _catalog.GetMaterialsAsync())
+        foreach (var material in (await _catalog.GetMaterialsAsync()).Where(m => m.IsActive))
             FilteredMaterials.Add(material);
 
         AllShades.Clear();
@@ -130,7 +130,7 @@ public partial class NabavkaViewModel : TabViewModelBase
         if (value != null)
         {
             var materials = _catalog.GetMaterialsForGroupAsync(value.Id).Result;
-            foreach (var m in materials) FilteredMaterials.Add(m);
+            foreach (var m in materials.Where(m => m.IsActive)) FilteredMaterials.Add(m);
         }
     }
 
@@ -158,7 +158,7 @@ public partial class NabavkaViewModel : TabViewModelBase
             StatusMessage = "⚠ Unesite dobavljača.";
             return;
         }
-        if (SelectedMaterial == null)
+        if (SelectedMaterial == null || !SelectedMaterial.IsActive)
         {
             StatusMessage = "⚠ Izaberite materijal.";
             return;
@@ -236,6 +236,11 @@ public partial class NabavkaViewModel : TabViewModelBase
         }
 
         var materials = await _catalog.GetMaterialsAsync();
+        if (Basket.Any(b => !materials.Any(m => m.Id == b.MaterialId && m.IsActive)))
+        {
+            StatusMessage = "Uklonite neaktivne ili nepoznate materijale iz korpe pre naručivanja.";
+            return;
+        }
         var grouped = Basket.GroupBy(b => b.Draft.Dobavljac).ToList();
         foreach (var group in grouped)
         {
