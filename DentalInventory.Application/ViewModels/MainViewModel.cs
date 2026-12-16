@@ -7,6 +7,8 @@ namespace DentalInventory.Application.ViewModels;
 
 public partial class MainViewModel : ObservableObject
 {
+    public IAsyncRelayCommand PripremiNabavkuCommand { get; }
+
     private readonly IBackupService _backup;
 
     [ObservableProperty] private string _statusText = "Spremno.";
@@ -69,6 +71,22 @@ public partial class MainViewModel : ObservableObject
             SelectedTab = nabavka;
             nabavka.SelectedPage = matricaVm;
         };
+
+        PripremiNabavkuCommand = new AsyncRelayCommand(async () =>
+        {
+            try
+            {
+                await stanjeVm.RefreshAsync();
+                var predlozi = stanjeVm.Warnings.ToArray();
+                nabavka.SelectedPage = matricaVm;
+                SelectedTab = nabavka;
+                await matricaVm.PripremiAsync(predlozi);
+            }
+            catch (Exception ex)
+            {
+                StatusText = matricaVm.StatusMessage = $"Greška pri pripremi nabavke. {ex.Message}";
+            }
+        });
 
         Tabs.Add(pocetna);
         Tabs.Add(pregledStanja);
