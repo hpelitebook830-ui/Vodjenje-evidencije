@@ -113,7 +113,9 @@ public sealed class JsonMaterialCatalogService : IMaterialCatalogService
     {
         lock (_lock)
         {
-            _materials.RemoveAll(m => m.Id == id);
+            var item = _materials.FirstOrDefault(m => m.Id == id);
+            if (item == null || !item.IsActive) return Task.CompletedTask;
+            item.IsActive = false;
             JsonStore.SaveAtomic(_paths.CatalogFile, _materials);
             return Task.CompletedTask;
         }
