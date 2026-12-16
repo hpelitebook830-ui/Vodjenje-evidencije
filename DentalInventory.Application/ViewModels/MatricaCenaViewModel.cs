@@ -54,9 +54,10 @@ public partial class MatricaRed : ObservableObject
         Parent?.ScheduleSave();
     }
 
-    partial void OnMaterijalChanged(MaterialItem? value) => Parent?.ScheduleSave();
+    internal decimal Predlog { get; set; }
+    partial void OnMaterijalChanged(MaterialItem? value) { Predlog = 0; Parent?.ScheduleSave(); }
 
-    partial void OnSelektovanaNijansaChanged(Shade? value) => Parent?.ScheduleSave();
+    partial void OnSelektovanaNijansaChanged(Shade? value) { Predlog = 0; Parent?.ScheduleSave(); }
 
     private void OsveziNijanse(MaterialGroup? grupa)
     {
@@ -137,7 +138,7 @@ public partial class MatricaCenaViewModel : TabViewModelBase
 
     private readonly Guid _matrixId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private bool _isLoading;
-    private CancellationTokenSource? _saveDebounce;
+    private bool _batchSelection;
 
     public ObservableCollection<MaterialGroup> Groups { get; } = new();
     public ObservableCollection<MaterialItem> AllMaterials { get; } = new();
@@ -275,24 +276,28 @@ public partial class MatricaCenaViewModel : TabViewModelBase
         }
     }
 
-    public void ScheduleSave()
+    public async void ScheduleSave()
     {
-        if (_isLoading) return;
-        _saveDebounce?.Cancel();
-        _saveDebounce?.Dispose();
-        _saveDebounce = new CancellationTokenSource();
-        var token = _saveDebounce.Token;
-        _ = SaveAfterDelayAsync(token);
+        if (_isLoading || _batchSelection) return;
+        try { await SaveAsync(); }
+        catch (Exception ex) { StatusMessage = $"Matrica nije sačuvana. {ex.Message}"; }
     }
 
-    private async Task SaveAfterDelayAsync(CancellationToken token)
+    [RelayCommand]
+    private void IzaberiNajnize()
     {
+        _batchSelection = true;
         try
         {
-            await Task.Delay(400, token);
-            await SaveAsync();
+            foreach (var row in Redovi.Where(r => r.Materijal?.IsActive == true))
+            {
+                var best = row.Celije.Where(c => c.Cena > 0).OrderBy(c => c.Cena)
+                    .ThenByDescending(c => c.Izabrano).FirstOrDefault();
+                foreach (var cell in row.Celije) cell.Izabrano = cell == best;
+            }
         }
-        catch (OperationCanceledException) { }
+        finally { _batchSelection = false; }
+        ScheduleSave();
     }
 
     private async Task SaveAsync()
@@ -447,6 +452,8 @@ public partial class MatricaCenaViewModel : TabViewModelBase
             }
         }
         
+        if (prazanRed.Materijal?.Id == materialId && (prazanRed.SelektovanaNijansa?.Name ?? "") == (shade ?? ""))
+            prazanRed.Predlog = Math.Max(0m, kolicina);
         await SaveAsync();
     }
 
@@ -483,7 +490,7 @@ public partial class MatricaCenaViewModel : TabViewModelBase
                         Materijal = red.Materijal.Name,
                         Nijansa = red.SelektovanaNijansa?.Name ?? string.Empty,
                         Jedinica = red.Materijal.Unit,
-                        Kolicina = 0,
+                        Kolicina = red.Celije.Count(c => c.Izabrano) == 1 ? red.Predlog : 0,
                         Cena = celija.Cena.Value,
                         CenaPoJedinici = celija.Cena.Value
                     }
