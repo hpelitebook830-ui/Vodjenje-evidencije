@@ -286,18 +286,30 @@ public partial class MatricaCenaViewModel : TabViewModelBase
     [RelayCommand]
     private void IzaberiNajnize()
     {
+        int selected = 0, changed = 0, missing = 0;
         _batchSelection = true;
         try
         {
-            foreach (var row in Redovi.Where(r => r.Materijal?.IsActive == true))
+            foreach (var row in Redovi)
             {
-                var best = row.Celije.Where(c => c.Cena > 0).OrderBy(c => c.Cena)
-                    .ThenByDescending(c => c.Izabrano).FirstOrDefault();
+                if (row.Materijal?.IsActive == false) continue;
+                row.OsveziCene();
+                var best = row.Celije.Where(c => c.Cena > 0)
+                    .OrderBy(c => c.Cena).ThenByDescending(c => c.Izabrano).FirstOrDefault();
+                if (best == null) continue;
+                selected++;
+                if (row.Materijal == null) missing++;
+                if (row.Celije.Any(c => c.Izabrano != (c == best))) changed++;
                 foreach (var cell in row.Celije) cell.Izabrano = cell == best;
             }
         }
         finally { _batchSelection = false; }
-        ScheduleSave();
+        StatusMessage = selected == 0
+            ? "Unesite bar jednu cenu veću od nule."
+            : changed == 0 ? $"Najniže cene su već označene u {selected} redova."
+            : $"Označene najniže cene u {selected} redova. Promenjeno redova: {changed}.";
+        if (missing > 0) StatusMessage += $" Pre nabavke izaberite materijal u još {missing} redova.";
+        if (changed > 0) ScheduleSave();
     }
 
     private async Task SaveAsync()
