@@ -728,6 +728,7 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                         <DockPanel Grid.Row="0" Margin="0,0,0,16">
+                            <Button DockPanel.Dock="Right" Content="Pripremi nabavku" Command="{Binding DataContext.PripremiNabavkuCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Background="#1B6CA8" Foreground="White" Padding="14,7" Margin="12,0,0,0" VerticalAlignment="Center" BorderThickness="0" ToolTip="Prenesi sve predloge u Matricu cena, bez obzira na filter."/>
                             <StackPanel>
                                 <TextBlock Text="Dobrodošli u DentalInventory" FontSize="25" FontWeight="Bold" Foreground="#172D47"/>
                                 <TextBlock Text="Brz pregled nabavke, prijema robe i potrošnje" FontSize="13" Foreground="#64748B" Margin="0,4,0,0"/>
@@ -851,7 +852,10 @@
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <TextBlock Text="🧭 Pregled stanja zaliha" FontSize="20" FontWeight="Bold" Foreground="#1B6CA8" Margin="0,0,0,15"/>
+                    <DockPanel Margin="0,0,0,15">
+                        <Button DockPanel.Dock="Right" Content="Pripremi nabavku" Command="{Binding DataContext.PripremiNabavkuCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Background="#1B6CA8" Foreground="White" Padding="14,7" Margin="12,0,0,0" VerticalAlignment="Center" BorderThickness="0" ToolTip="Prenesi sve predloge u Matricu cena, bez obzira na filter."/>
+                        <TextBlock Text="🧭 Pregled stanja zaliha" FontSize="20" FontWeight="Bold" Foreground="#1B6CA8" VerticalAlignment="Center"/>
+                    </DockPanel>
 
                     <UniformGrid Grid.Row="1" Rows="1" Columns="8" Margin="0,0,0,15">
                         <Button Style="{StaticResource DashboardCardButton}" Tag="All" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="All" ToolTip="Prikaži sve materijale">
