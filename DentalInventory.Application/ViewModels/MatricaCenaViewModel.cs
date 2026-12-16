@@ -434,6 +434,48 @@ public partial class MatricaCenaViewModel : TabViewModelBase
         }
     }
 
+    internal async Task PripremiAsync(IEnumerable<WarningVm> predlozi)
+    {
+        int dodato = 0, postojece = 0, preskoceno = 0;
+        if (_isLoading) { StatusMessage = "Matrica se učitava. Pokušajte ponovo."; return; }
+        _batchSelection = true;
+        try
+        {
+            foreach (var row in Redovi) row.Predlog = 0;
+            foreach (var p in predlozi.Where(p => p.PredlogZaNabavku > 0)
+                         .DistinctBy(p => (p.MaterialId, p.Nijansa)))
+            {
+                var mat = AllMaterials.FirstOrDefault(m => m.Id == p.MaterialId && m.IsActive);
+                var grupa = Groups.FirstOrDefault(g => g.Id == mat?.GroupId);
+                if (mat == null || grupa == null) { preskoceno++; continue; }
+                var row = Redovi.FirstOrDefault(r => r.Materijal?.Id == mat.Id &&
+                    (r.SelektovanaNijansa?.Name ?? mat.Shade ?? "") == p.Nijansa);
+                if (row == null)
+                {
+                    row = Redovi.FirstOrDefault(r => r.Grupa == null && r.Materijal == null &&
+                        r.SelektovanaNijansa == null && r.Celije.All(c => c.Cena == null && !c.Izabrano));
+                    if (row == null)
+                    {
+                        row = new MatricaRed { Parent = this, IsParanRed = Redovi.Count % 2 == 1 };
+                        PopuniCelijeZaRed(row);
+                        Redovi.Add(row);
+                    }
+                    row.Grupa = grupa;
+                    row.Materijal = mat;
+                    dodato++;
+                }
+                else postojece++;
+                if (row.SelektovanaNijansa == null && !string.IsNullOrEmpty(p.Nijansa))
+                    row.SelektovanaNijansa = row.DostupneNijanse.FirstOrDefault(n => n.Name == p.Nijansa);
+                row.Predlog = p.PredlogZaNabavku;
+            }
+        }
+        finally { _batchSelection = false; }
+        if (dodato + postojece > 0) await SaveAsync();
+        StatusMessage = dodato + postojece + preskoceno == 0 ? "Trenutno nema predloga za nabavku."
+            : $"Dodato {dodato}, već u matrici {postojece}, preskočeno {preskoceno}. Proverite izbore pre prenosa.";
+    }
+
     public async Task DodajStavkuIzUpozorenjaAsync(Guid materialId, string materialName, string shade, decimal kolicina, string jedinica)
     {
         var prazanRed = Redovi.FirstOrDefault(r => r.Materijal == null);
@@ -500,7 +542,7 @@ public partial class MatricaCenaViewModel : TabViewModelBase
                         Dobavljac = dobavljac.Name,
                         Kategorija = Groups.FirstOrDefault(g => g.Id == red.Materijal.GroupId)?.Name ?? string.Empty,
                         Materijal = red.Materijal.Name,
-                        Nijansa = red.SelektovanaNijansa?.Name ?? string.Empty,
+                        Nijansa = red.SelektovanaNijansa?.Name ?? red.Materijal.Shade ?? string.Empty,
                         Jedinica = red.Materijal.Unit,
                         Kolicina = red.Celije.Count(c => c.Izabrano) == 1 ? red.Predlog : 0,
                         Cena = celija.Cena.Value,
