@@ -30,6 +30,13 @@ public partial class PrijemDobavljacVm : ObservableObject
     public ObservableCollection<PrijemStavkaVm> Items { get; } = new();
     public int ItemCount => Items.Count;
 
+    [RelayCommand]
+    private void PrimljenoSve()
+    {
+        foreach (var line in Items.Where(i => i.IsIncluded))
+            line.ReceivedQty = line.RemainingQty;
+    }
+
     public PrijemDobavljacVm(string supplierName) => SupplierName = supplierName;
 }
 
