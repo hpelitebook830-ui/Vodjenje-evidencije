@@ -410,7 +410,7 @@
                     </Grid.RowDefinitions>
                     <TextBlock Text="Matrica uporedbe cena" FontSize="20" FontWeight="Bold" Foreground="#1B6CA8" Margin="0,0,0,10"/>
                     
-                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
+                    <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
                         <TextBox Text="{Binding NoviDobavljacText, UpdateSourceTrigger=PropertyChanged}" 
                                  Width="150" Margin="0,0,5,0" Padding="5" 
                                  ToolTip="Unesite naziv novog dobavljača"/>
@@ -418,11 +418,12 @@
                                 Background="#1B6CA8" Foreground="White" Padding="10,5" Margin="0,0,10,0" BorderThickness="0"/>
                         <Button Content="+ Dodaj red" Command="{Binding DodajRedCommand}" Background="#1B6CA8" Foreground="White" Padding="10,5" Margin="0,0,10,0" BorderThickness="0"/>
                         <Button Content="Sačuvaj matricu" Command="{Binding SacuvajMatricuCommand}" Background="#2E7D32" Foreground="White" Padding="10,5" BorderThickness="0"/>
+                        <Button Content="Izaberi najniže cene" Command="{Binding IzaberiNajnizeCommand}" Background="#1B6CA8" Foreground="White" Padding="10,5" Margin="10,0,0,0" BorderThickness="0" ToolTip="Menja izbore u svakom redu. Kod istih cena prednost ima već označena ponuda."/>
                         <Button Content="Kreiraj nabavku" Command="{Binding KreirajNabavkuCommand}"
                                 Background="#EF6C00" Foreground="White" Padding="10,5" Margin="10,0,0,0" BorderThickness="0"
                                 ToolTip="Prenesi označene ponude u Nabavke"/>
                         <TextBlock Text="{Binding StatusMessage}" Foreground="#546E7A" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0" TextWrapping="Wrap"/>
-                    </StackPanel>
+                    </WrapPanel>
 
                     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
                         <Grid>
@@ -996,6 +997,7 @@
                                     <Border BorderBrush="#B8C9DA" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,14" Background="#F3F7FB">
                                         <StackPanel>
                                             <DockPanel Margin="0,0,0,10">
+                                                <Button DockPanel.Dock="Right" Content="Primljeno sve" Command="{Binding PrimljenoSveCommand}" ToolTip="Popuni preostale količine za označene stavke ovog dobavljača. Knjiženje se potvrđuje zasebno." Margin="12,0,0,0" Background="#1B6CA8" Foreground="White" Padding="10,5" BorderThickness="0"/>
                                                 <TextBlock Text="{Binding SupplierName}" FontSize="17" FontWeight="Bold" Foreground="#1F3A60"/>
                                                 <TextBlock Text="{Binding ItemCount, StringFormat='Stavki za prijem: {0}'}" Foreground="#607080" HorizontalAlignment="Right" DockPanel.Dock="Right" VerticalAlignment="Center"/>
                                             </DockPanel>
@@ -1118,7 +1120,6 @@
                                     <DataGrid.ContextMenu>
                                         <ContextMenu>
                                             <MenuItem Header="✏ Izmeni materijal" Click="IzmeniMaterijal_Click"/>
-                                            <MenuItem Header="🗑 Obriši materijal" Click="ObrisiMaterijal_Click"/>
                                         </ContextMenu>
                                     </DataGrid.ContextMenu>
                                     <DataGrid.ItemsSource>
@@ -1164,7 +1165,6 @@
                                 <StackPanel Grid.Column="1" VerticalAlignment="Top">
                                     <Button Content="+ Dodaj" Click="DodajMaterijal_Click" Background="#1B6CA8" Foreground="White" Padding="10,5" Margin="0,0,0,5" Width="120"/>
                                     <Button Content="✏ Izmeni" Click="IzmeniMaterijal_Click" Background="#EF6C00" Foreground="White" Padding="10,5" Margin="0,0,0,5" Width="120"/>
-                                    <Button Content="🗑 Obriši" Click="ObrisiMaterijal_Click" Background="#C62828" Foreground="White" Padding="10,5" Width="120"/>
                                 </StackPanel>
                             </Grid>
                         </TabItem>
