@@ -34,7 +34,7 @@ public partial class MainViewModel : ObservableObject
     {
         _backup = backup;
 
-        var matricaVm = new MatricaCenaViewModel(catalog, supplierService, shadeService, priceMatrixService);
+        var matricaVm = new MatricaCenaViewModel(catalog, supplierService, shadeService, priceMatrixService, orders);
         var pocetnaVm = new PocetnaViewModel(inventory, catalog, orders);
         var stanjeVm = new StanjeViewModel(inventory, catalog, orders);
         var prijemVm = new PrijemRobeViewModel(inventory, orders);
