@@ -67,9 +67,9 @@ public partial class MainViewModel : ObservableObject
 
         stanjeVm.DodajUNarudzbinuRequested += async (materialId, materialName, shade, kolicina, jedinica) =>
         {
+            // Dodajemo stavku u matricu, ali ostajemo na Pregledu stanja
+            // kako bi korisnik mogao da izabere više materijala zaredom.
             await matricaVm.DodajStavkuIzUpozorenjaAsync(materialId, materialName, shade, kolicina, jedinica);
-            SelectedTab = nabavka;
-            nabavka.SelectedPage = matricaVm;
         };
 
         PripremiNabavkuCommand = new AsyncRelayCommand(async () =>
