@@ -478,37 +478,50 @@ public partial class MatricaCenaViewModel : TabViewModelBase
 
     public async Task DodajStavkuIzUpozorenjaAsync(Guid materialId, string materialName, string shade, decimal kolicina, string jedinica)
     {
-        var prazanRed = Redovi.FirstOrDefault(r => r.Materijal == null);
-        if (prazanRed == null)
+        var mat = AllMaterials.FirstOrDefault(m => m.Id == materialId && m.IsActive)
+            ?? AllMaterials.FirstOrDefault(m => m.Name == materialName && m.IsActive);
+        if (mat == null)
         {
-            DodajRed();
-            prazanRed = Redovi.Last();
+            StatusMessage = $"Materijal „{materialName}“ nije pronađen ili nije aktivan u katalogu.";
+            return;
         }
 
-        var mat = AllMaterials.FirstOrDefault(m => m.Id == materialId)
-            ?? AllMaterials.FirstOrDefault(m => m.Name == materialName);
-        if (mat != null)
+        var grupa = Groups.FirstOrDefault(g => g.Id == mat.GroupId);
+        if (grupa == null)
         {
-            var grupa = Groups.FirstOrDefault(g => g.Id == mat.GroupId);
-            if (grupa != null)
+            StatusMessage = $"Grupa za materijal „{mat.Name}“ nije pronađena.";
+            return;
+        }
+
+        var trazenaNijansa = shade ?? string.Empty;
+        var red = Redovi.FirstOrDefault(r =>
+            r.Materijal?.Id == mat.Id &&
+            (r.SelektovanaNijansa?.Name ?? r.Materijal.Shade ?? string.Empty) == trazenaNijansa);
+
+        // Ako je materijal već u matrici, ažuriramo njegov predlog umesto da pravimo duplikat.
+        if (red == null)
+        {
+            red = Redovi.FirstOrDefault(r => r.Materijal == null);
+            if (red == null)
             {
-                prazanRed.Grupa = grupa;
-                prazanRed.Materijal = mat;
+                DodajRed();
+                red = Redovi.Last();
             }
+
+            red.Grupa = grupa;
+            red.Materijal = mat;
         }
 
-        if (!string.IsNullOrEmpty(shade))
+        if (!string.IsNullOrEmpty(trazenaNijansa))
         {
-            var nijansa = AllShades.FirstOrDefault(s => s.Name == shade);
+            var nijansa = AllShades.FirstOrDefault(s => s.Name == trazenaNijansa);
             if (nijansa != null)
-            {
-                prazanRed.SelektovanaNijansa = nijansa;
-            }
+                red.SelektovanaNijansa = nijansa;
         }
-        
-        if (prazanRed.Materijal?.Id == materialId && (prazanRed.SelektovanaNijansa?.Name ?? "") == (shade ?? ""))
-            prazanRed.Predlog = Math.Max(0m, kolicina);
+
+        red.Predlog = Math.Max(0m, kolicina);
         await SaveAsync();
+        StatusMessage = $"✓ {mat.Name}: preporučena količina {red.Predlog:0.##} {mat.Unit} preneta u Matricu cena.";
     }
 
     [RelayCommand]

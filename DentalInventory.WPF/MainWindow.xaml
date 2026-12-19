@@ -611,7 +611,7 @@
                                                 <DataGrid.Columns>
                                                     <DataGridTextColumn Header="Materijal" Binding="{Binding Draft.Materijal}" Width="*"/>
                                                     <DataGridTextColumn Header="Nijansa" Binding="{Binding Draft.Nijansa}" Width="75"/>
-                                                    <DataGridTextColumn Header="Količina (unesite)" Binding="{Binding Draft.Kolicina, UpdateSourceTrigger=LostFocus}" Width="110" IsReadOnly="False"/>
+                                                    <DataGridTextColumn Header="Količina (može da se koriguje)" Binding="{Binding Draft.Kolicina, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True, NotifyOnValidationError=True}" Width="110" IsReadOnly="False"/>
                                                     <DataGridTextColumn Header="Cena po jedinici (din)" Binding="{Binding Draft.CenaPoJedinici}" Width="145" IsReadOnly="True"/>
                                                     <DataGridTextColumn Header="Rok" Binding="{Binding Draft.RokTrajanja}" Width="100"/>
                                                     <DataGridTemplateColumn Header="Ukloni" Width="65">
@@ -965,7 +965,37 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Predlog za nabavku" Binding="{Binding PredlogZaNabavku}" Width="120"/>
+                                <DataGridTemplateColumn Header="Preporučena količina" Width="205">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                <TextBlock Text="{Binding PredlogZaNabavku, StringFormat={}{0:0.##}}"
+                                                           Width="62" VerticalAlignment="Center" FontWeight="SemiBold"
+                                                           TextAlignment="Right" Margin="0,0,8,0"/>
+                                                <Button Content="Naruči ovu količinu"
+                                                        Command="{Binding DataContext.NaruciPreporucenuKolicinuCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                        CommandParameter="{Binding}"
+                                                        ToolTip="Dodaj materijal i preporučenu količinu u Matricu cene"
+                                                        Padding="8,5" FontSize="10" FontWeight="SemiBold"
+                                                        Background="#1B6CA8" Foreground="White" BorderThickness="0"
+                                                        Cursor="Hand">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button">
+                                                            <Setter Property="Background" Value="#1B6CA8"/>
+                                                            <Setter Property="Foreground" Value="White"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding PredlogZaNabavku}" Value="0">
+                                                                    <Setter Property="IsEnabled" Value="False"/>
+                                                                    <Setter Property="Opacity" Value="0.45"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                </Button>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                             </DataGrid.Columns>
                         </DataGrid>
                     </Border>

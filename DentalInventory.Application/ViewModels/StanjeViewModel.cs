@@ -143,6 +143,19 @@ public partial class StanjeViewModel : TabViewModelBase
             item.Jedinica);
     }
 
+    [RelayCommand]
+    private void NaruciPreporucenuKolicinu(StockItemVm? item)
+    {
+        if (item == null || item.PredlogZaNabavku <= 0) return;
+
+        DodajUNarudzbinuRequested?.Invoke(
+            item.MaterialId,
+            item.Materijal,
+            item.Nijansa,
+            item.PredlogZaNabavku,
+            item.Jedinica);
+    }
+
     private async Task LoadDataAsync()
     {
         var groups = await _catalog.GetGroupsAsync();
