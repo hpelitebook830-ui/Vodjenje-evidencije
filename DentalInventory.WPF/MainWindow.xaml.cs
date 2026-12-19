@@ -435,8 +435,11 @@ public partial class MainWindow : Window
             if (SidebarNavigationList.ItemContainerGenerator.ContainerFromIndex(i) is not ListBoxItem container)
                 continue;
             var title = FindVisualChild<TextBlock>(container, "NavTitleText");
+            var tile = FindVisualChild<Border>(container, "NavTile");
             if (title == null) continue;
 
+            if (tile != null)
+                tile.Padding = _sidebarExpanded ? new Thickness(13, 14, 13, 14) : new Thickness(4, 10, 4, 10);
             title.Width = _sidebarExpanded ? double.NaN : 48;
             title.FontSize = _sidebarExpanded ? 13 : 21;
             title.TextAlignment = _sidebarExpanded ? TextAlignment.Left : TextAlignment.Center;
@@ -454,6 +457,7 @@ public partial class MainWindow : Window
             ? (_isDarkTheme ? "☀ Svetla tema" : "🌙 Tamna tema")
             : (_isDarkTheme ? "☀" : "🌙");
         ThemeToggleButton.Width = _sidebarExpanded ? double.NaN : 48;
+        ThemeToggleButton.Margin = _sidebarExpanded ? new Thickness(6, 0, 6, 12) : new Thickness(0, 0, 0, 8);
         ThemeToggleButton.HorizontalContentAlignment = HorizontalAlignment.Center;
         ThemeToggleButton.ToolTip = _isDarkTheme ? "Prebaci na svetlu temu" : "Prebaci na tamnu temu";
     }
