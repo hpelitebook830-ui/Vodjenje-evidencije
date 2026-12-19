@@ -42,10 +42,17 @@ public partial class MatricaRed : ObservableObject
         get
         {
             var unit = Materijal?.Unit ?? string.Empty;
-            var naruceno = $"{VecNaruceno:0.##} {unit}".Trim();
-            return PreostaloZaPrijem > 0
-                ? $"{naruceno} ({PreostaloZaPrijem:0.##} preostalo)"
-                : naruceno;
+            if (VecNaruceno > 0)
+            {
+                var naruceno = $"{VecNaruceno:0.##} {unit}".Trim();
+                return PreostaloZaPrijem > 0
+                    ? $"{naruceno} ({PreostaloZaPrijem:0.##} preostalo)"
+                    : naruceno;
+            }
+
+            return Predlog > 0
+                ? $"{Predlog:0.##} {unit} (predlog)"
+                : $"0 {unit}".Trim();
         }
     }
 
@@ -68,7 +75,17 @@ public partial class MatricaRed : ObservableObject
         Parent?.ScheduleSave();
     }
 
-    internal decimal Predlog { get; set; }
+    private decimal _predlog;
+    internal decimal Predlog
+    {
+        get => _predlog;
+        set
+        {
+            if (_predlog == value) return;
+            _predlog = value;
+            OnPropertyChanged(nameof(VecNarucenoText));
+        }
+    }
     partial void OnMaterijalChanged(MaterialItem? value)
     {
         Predlog = 0;
@@ -290,7 +307,12 @@ public partial class MatricaCenaViewModel : TabViewModelBase
             {
                 foreach (var row in savedRows)
                 {
-                    var red = new MatricaRed { Parent = this, Grupa = Groups.FirstOrDefault(g => g.Id == row.GroupId) };
+                    var red = new MatricaRed
+                    {
+                        Parent = this,
+                        Grupa = Groups.FirstOrDefault(g => g.Id == row.GroupId),
+                        Predlog = row.PlannedQty
+                    };
                     if (row.MaterialId.HasValue)
                     {
                         red.Materijal = AllMaterials.FirstOrDefault(m => m.Id == row.MaterialId.Value);
@@ -375,7 +397,8 @@ public partial class MatricaCenaViewModel : TabViewModelBase
             var row = new PriceMatrixRow
             {
                 GroupId = r.Grupa?.Id,
-                MaterialId = r.Materijal?.Id
+                MaterialId = r.Materijal?.Id,
+                PlannedQty = r.Predlog
             };
             
             foreach (var c in r.Celije)
