@@ -111,8 +111,7 @@ public partial class MainWindow : Window
         }
 
         ApplyThemeToTree();
-        if (sender is Button button)
-            button.Content = _isDarkTheme ? "☀ Svetla tema" : "🌙 Tamna tema";
+        UpdateThemeToggleContent();
     }
 
     private sealed class ThemeElementSnapshot
@@ -154,8 +153,7 @@ public partial class MainWindow : Window
         Resources["ThemeMatrixAlternateCellBrush"] = Brush(_isDarkTheme ? "#22334B" : "#F9F9F9");
         Resources["ThemeMatrixCellBorderBrush"] = Brush(_isDarkTheme ? "#3C506B" : "#E0E0E0");
 
-        if (ThemeToggleButton != null)
-            ThemeToggleButton.Content = _isDarkTheme ? "☀ Svetla tema" : "🌙 Tamna tema";
+        UpdateThemeToggleContent();
 
         ApplyThemeRecursive(this);
     }
@@ -428,9 +426,80 @@ public partial class MainWindow : Window
     private void ToggleSidebar_Click(object sender, RoutedEventArgs e)
     {
         _sidebarExpanded = !_sidebarExpanded;
-        SidebarColumn.Width = _sidebarExpanded ? new GridLength(230) : new GridLength(0);
+        SidebarColumn.Width = _sidebarExpanded ? new GridLength(230) : new GridLength(74);
         SidebarToggleButton.Content = _sidebarExpanded ? "‹" : "›";
         SidebarToggleButton.ToolTip = _sidebarExpanded ? "Skupi bočni meni" : "Proširi bočni meni";
+
+        for (var i = 0; i < SidebarNavigationList.Items.Count; i++)
+        {
+            if (SidebarNavigationList.ItemContainerGenerator.ContainerFromIndex(i) is not ListBoxItem container)
+                continue;
+            var title = FindVisualChild<TextBlock>(container, "NavTitleText");
+            if (title == null) continue;
+
+            title.Width = _sidebarExpanded ? double.NaN : 48;
+            title.FontSize = _sidebarExpanded ? 13 : 21;
+            title.TextAlignment = _sidebarExpanded ? TextAlignment.Left : TextAlignment.Center;
+            title.HorizontalAlignment = _sidebarExpanded ? HorizontalAlignment.Stretch : HorizontalAlignment.Center;
+            title.TextWrapping = _sidebarExpanded ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        }
+
+        UpdateThemeToggleContent();
+    }
+
+    private void UpdateThemeToggleContent()
+    {
+        if (ThemeToggleButton == null) return;
+        ThemeToggleButton.Content = _sidebarExpanded
+            ? (_isDarkTheme ? "☀ Svetla tema" : "🌙 Tamna tema")
+            : (_isDarkTheme ? "☀" : "🌙");
+        ThemeToggleButton.Width = _sidebarExpanded ? double.NaN : 48;
+        ThemeToggleButton.HorizontalContentAlignment = HorizontalAlignment.Center;
+        ThemeToggleButton.ToolTip = _isDarkTheme ? "Prebaci na svetlu temu" : "Prebaci na tamnu temu";
+    }
+
+    private static T? FindVisualChild<T>(DependencyObject parent, string name) where T : FrameworkElement
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T match && match.Name == name) return match;
+            var nested = FindVisualChild<T>(child, name);
+            if (nested != null) return nested;
+        }
+        return null;
+    }
+
+    private void NabavkaDataGrid_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (sender is not DataGrid grid) return;
+
+        var innerScroll = grid.Template.FindName("DG_ScrollViewer", grid) as ScrollViewer;
+        var canScrollInner = innerScroll != null
+            && ((e.Delta < 0 && innerScroll.VerticalOffset < innerScroll.ScrollableHeight)
+                || (e.Delta > 0 && innerScroll.VerticalOffset > 0));
+
+        if (canScrollInner)
+        {
+            innerScroll!.ScrollToVerticalOffset(innerScroll.VerticalOffset - e.Delta * 1.5);
+            e.Handled = true;
+            return;
+        }
+
+        DependencyObject? parent = grid;
+        while (parent != null)
+        {
+            parent = parent is Visual || parent is System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(parent)
+                : LogicalTreeHelper.GetParent(parent);
+
+            if (parent is ScrollViewer outerScroll)
+            {
+                outerScroll.ScrollToVerticalOffset(outerScroll.VerticalOffset - e.Delta * 1.5);
+                e.Handled = true;
+                return;
+            }
+        }
     }
 
     private void PretragaMaterijala_TextChanged(object sender, TextChangedEventArgs e)
