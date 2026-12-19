@@ -612,12 +612,25 @@
                                                 <TextBlock Text="{Binding ItemCount, StringFormat={}{0} stavki}" DockPanel.Dock="Right" Foreground="#526A7D"/>
                                             </DockPanel>
                                             <DataGrid ItemsSource="{Binding Items}" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="False"
-                                                      HeadersVisibility="Column" GridLinesVisibility="Horizontal" AlternatingRowBackground="#F9F9F9"
+                                                      HeadersVisibility="Column" GridLinesVisibility="Horizontal" AlternatingRowBackground="{DynamicResource ThemeFieldBrush}"
+                                                      Background="{DynamicResource ThemeSurfaceBrush}" Foreground="{DynamicResource ThemeTextBrush}"
+                                                      RowBackground="{DynamicResource ThemeSurfaceBrush}" BorderBrush="{DynamicResource ThemeBorderBrush}"
+                                                      PreviewMouseWheel="NabavkaDataGrid_PreviewMouseWheel"
                                                       MinHeight="42" MaxHeight="260">
                                                 <DataGrid.Columns>
                                                     <DataGridTextColumn Header="Materijal" Binding="{Binding Draft.Materijal}" Width="*"/>
                                                     <DataGridTextColumn Header="Nijansa" Binding="{Binding Draft.Nijansa}" Width="75"/>
-                                                    <DataGridTextColumn Header="Količina (može da se koriguje)" Binding="{Binding Draft.Kolicina, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True, NotifyOnValidationError=True}" Width="110" IsReadOnly="False"/>
+                                                    <DataGridTextColumn Header="Količina (može da se koriguje)" Binding="{Binding Draft.Kolicina, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True, NotifyOnValidationError=True}" Width="110" IsReadOnly="False">
+                                                        <DataGridTextColumn.EditingElementStyle>
+                                                            <Style TargetType="{x:Type TextBox}">
+                                                                <Setter Property="Background" Value="{DynamicResource ThemeFieldBrush}"/>
+                                                                <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
+                                                                <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorderBrush}"/>
+                                                                <Setter Property="CaretBrush" Value="{DynamicResource ThemeTextBrush}"/>
+                                                                <Setter Property="Padding" Value="5,2"/>
+                                                            </Style>
+                                                        </DataGridTextColumn.EditingElementStyle>
+                                                    </DataGridTextColumn>
                                                     <DataGridTextColumn Header="Cena po jedinici (din)" Binding="{Binding Draft.CenaPoJedinici}" Width="145" IsReadOnly="True"/>
                                                     <DataGridTextColumn Header="Rok" Binding="{Binding Draft.RokTrajanja}" Width="100"/>
                                                     <DataGridTemplateColumn Header="Ukloni" Width="65">
@@ -1298,11 +1311,11 @@
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="DENTAL INVENTORY" Foreground="{DynamicResource ThemeSidebarTextBrush}"
                                FontSize="11" FontWeight="Bold" Margin="10,12,8,8"/>
-                    <Button x:Name="ThemeToggleButton" DockPanel.Dock="Top" Content="🌙 Tamna tema" Click="ToggleTheme_Click"
+                    <Button x:Name="ThemeToggleButton" DockPanel.Dock="Bottom" Content="🌙 Tamna tema" Click="ToggleTheme_Click"
                             Margin="6,0,6,12" Padding="10,8" HorizontalContentAlignment="Left"
                             Background="{DynamicResource ThemeSidebarTileBrush}" Foreground="{DynamicResource ThemeSidebarTextBrush}" BorderThickness="0"
                             Cursor="Hand" ToolTip="Uključi ili isključi tamnu temu"/>
-                    <ListBox ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}"
+                    <ListBox x:Name="SidebarNavigationList" ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}"
                              Background="Transparent" BorderThickness="0"
                              ScrollViewer.VerticalScrollBarVisibility="Auto">
                         <ListBox.ItemContainerStyle>
@@ -1333,8 +1346,8 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <Border x:Name="NavTile" Background="{DynamicResource ThemeSidebarTileBrush}" CornerRadius="9" Padding="13,14">
-                                    <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource ThemeSidebarTextBrush}" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="NavTitleText" Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource ThemeSidebarTextBrush}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
                                 </Border>
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding Title}" Value="🏠 Početna"><Setter TargetName="NavTile" Property="Background" Value="#E5F0FF"/></DataTrigger>
