@@ -34,6 +34,9 @@ public partial class MatricaRed : ObservableObject
     [ObservableProperty] private Shade? _selektovanaNijansa;
     [ObservableProperty] private bool _isParanRed;
     [ObservableProperty] private bool _prikaziNijansu;
+    [ObservableProperty] private decimal _vecNaruceno;
+
+    public string VecNarucenoText => $"{VecNaruceno:0.##} {Materijal?.Unit ?? string.Empty}".Trim();
 
     public ObservableCollection<MaterialItem> FiltriraniMaterijali { get; } = new();
     public ObservableCollection<Shade> DostupneNijanse { get; } = new();
@@ -55,7 +58,14 @@ public partial class MatricaRed : ObservableObject
     }
 
     internal decimal Predlog { get; set; }
-    partial void OnMaterijalChanged(MaterialItem? value) { Predlog = 0; Parent?.ScheduleSave(); }
+    partial void OnMaterijalChanged(MaterialItem? value)
+    {
+        Predlog = 0;
+        OnPropertyChanged(nameof(VecNarucenoText));
+        Parent?.ScheduleSave();
+    }
+
+    partial void OnVecNarucenoChanged(decimal value) => OnPropertyChanged(nameof(VecNarucenoText));
 
     partial void OnSelektovanaNijansaChanged(Shade? value) { Predlog = 0; Parent?.ScheduleSave(); }
 
@@ -135,6 +145,7 @@ public partial class MatricaCenaViewModel : TabViewModelBase
     private readonly ISupplierService _supplierService;
     private readonly IShadeCatalogService _shadeService;
     private readonly IPriceMatrixService _priceMatrixService;
+    private readonly IProcurementOrderService _orders;
 
     private readonly Guid _matrixId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private bool _isLoading;
@@ -155,13 +166,15 @@ public partial class MatricaCenaViewModel : TabViewModelBase
         IMaterialCatalogService catalog,
         ISupplierService supplierService,
         IShadeCatalogService shadeService,
-        IPriceMatrixService priceMatrixService)
+        IPriceMatrixService priceMatrixService,
+        IProcurementOrderService orders)
     {
-        Title = "📊 Matrica cena";
+        Title = "📊 Poređenje cena";
         _catalog = catalog;
         _supplierService = supplierService;
         _shadeService = shadeService;
         _priceMatrixService = priceMatrixService;
+        _orders = orders;
         _ = InitAsync();
     }
 
@@ -203,6 +216,29 @@ public partial class MatricaCenaViewModel : TabViewModelBase
         {
             var latest = currentSuppliers.FirstOrDefault(s => s.Id == header.Supplier.Id);
             if (latest != null) header.Name = latest.Name;
+        }
+
+        await OsveziVecNarucenoAsync();
+    }
+
+    private async Task OsveziVecNarucenoAsync()
+    {
+        var orders = await _orders.GetOrdersAsync();
+        foreach (var row in Redovi)
+        {
+            if (row.Materijal == null)
+            {
+                row.VecNaruceno = 0;
+                continue;
+            }
+
+            var shade = row.SelektovanaNijansa?.Name ?? row.Materijal.Shade ?? string.Empty;
+            row.VecNaruceno = orders
+                .SelectMany(order => order.Lines)
+                .Where(line => line.MaterialId == row.Materijal.Id
+                    && string.Equals(line.Shade ?? string.Empty, shade, StringComparison.OrdinalIgnoreCase)
+                    && line.RemainingQty > 0)
+                .Sum(line => line.RemainingQty);
         }
     }
 
@@ -274,6 +310,8 @@ public partial class MatricaCenaViewModel : TabViewModelBase
         {
             _isLoading = false;
         }
+
+        await OsveziVecNarucenoAsync();
     }
 
     public async void ScheduleSave()
