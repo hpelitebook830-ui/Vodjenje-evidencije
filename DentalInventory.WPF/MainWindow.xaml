@@ -438,13 +438,13 @@
                                     <ColumnDefinition Width="130"/>
                                     <ColumnDefinition Width="200"/>
                                     <ColumnDefinition Width="80"/>
-                                    <ColumnDefinition Width="112"/>
+                                    <ColumnDefinition Width="155"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="1" Text="Grupa" FontWeight="Bold" VerticalAlignment="Center" Margin="5"/>
                                 <TextBlock Grid.Column="2" Text="Materijal" FontWeight="Bold" VerticalAlignment="Center" Margin="5"/>
                                 <TextBlock Grid.Column="3" Text="Nijansa" FontWeight="Bold" VerticalAlignment="Center" Margin="5"/>
-                                <TextBlock Grid.Column="4" Text="U porudžbini" FontWeight="Bold" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="3" ToolTip="Zbir neprimljene količine iz aktivnih porudžbina"/>
+                                <TextBlock Grid.Column="4" Text="Naručeno / preostalo" FontWeight="Bold" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="3" ToolTip="Ukupna naručena količina i količina koja još čeka prijem"/>
                                 
                                 <ItemsControl Grid.Column="5" ItemsSource="{Binding Suppliers}">
                                     <ItemsControl.ItemsPanel>
@@ -494,7 +494,7 @@
                                                     <ColumnDefinition Width="130"/>
                                                     <ColumnDefinition Width="200"/>
                                                     <ColumnDefinition Width="80"/>
-                                                    <ColumnDefinition Width="112"/>
+                                                    <ColumnDefinition Width="155"/>
                                                     <ColumnDefinition Width="*"/>
                                                 </Grid.ColumnDefinitions>
                                                 
@@ -521,7 +521,9 @@
                                                           IsEnabled="{Binding PrikaziNijansu}"
                                                           Margin="0,0,5,0"
                                                           Padding="5"/>
-                                                <TextBlock Grid.Column="4" Text="{Binding VecNarucenoText}" VerticalAlignment="Center" HorizontalAlignment="Center" FontWeight="SemiBold" ToolTip="Količina koja je naručena, a još nije primljena"/>
+                                                <Border Grid.Column="4" Background="{DynamicResource ThemeFieldBrush}" BorderBrush="{DynamicResource ThemeBorderBrush}" BorderThickness="1" CornerRadius="5" Margin="4,3" Padding="4,2" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding VecNarucenoText}" Foreground="{DynamicResource ThemeForegroundBrush}" VerticalAlignment="Center" HorizontalAlignment="Center" FontWeight="Bold" TextAlignment="Center" ToolTip="Ukupna naručena količina i količina koja još čeka prijem"/>
+                                                </Border>
                                                 
                                                 <ItemsControl Grid.Column="5" ItemsSource="{Binding Celije}" AlternationCount="2">
                                                     <ItemsControl.ItemsPanel>
