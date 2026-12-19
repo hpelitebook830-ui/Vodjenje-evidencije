@@ -58,21 +58,17 @@ public partial class MainWindow : Window
         return false;
     }
 
-    public MainWindow()
+    public MainWindow(
+        MainViewModel vm,
+        IMaterialCatalogService catalog,
+        ISupplierService supplierService,
+        IShadeCatalogService shadeService)
     {
         InitializeComponent();
 
-        var paths = new AppPaths();
-        _catalog = new JsonMaterialCatalogService(paths);
-        IInventoryService inventory = new JsonInventoryService(paths);
-        IBackupService backup = new JsonBackupService(paths);
-        IReceiptArchiveService receiptArchive = new FileSystemReceiptArchiveService(paths);
-        _supplierService = new JsonSupplierService(paths);
-        _shadeService = new JsonShadeCatalogService(paths);
-        IPriceMatrixService priceMatrixService = new JsonPriceMatrixService(paths);
-        IProcurementOrderService orders = new JsonProcurementOrderService(paths);
-
-        var vm = new MainViewModel(_catalog, inventory, backup, receiptArchive, _supplierService, _shadeService, priceMatrixService, orders);
+        _catalog = catalog;
+        _supplierService = supplierService;
+        _shadeService = shadeService;
         DataContext = vm;
         _isDarkTheme = File.Exists(_themeFile) && File.ReadAllText(_themeFile).Trim().Equals("dark", StringComparison.OrdinalIgnoreCase);
         Loaded += (_, _) => ApplyThemeToTree();
