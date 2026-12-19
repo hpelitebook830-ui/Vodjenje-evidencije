@@ -86,9 +86,13 @@ public partial class MatricaRed : ObservableObject
             OnPropertyChanged(nameof(VecNarucenoText));
         }
     }
+    partial void OnMaterijalChanging(MaterialItem? value)
+    {
+        if (Materijal?.Id != value?.Id) Predlog = 0;
+    }
+
     partial void OnMaterijalChanged(MaterialItem? value)
     {
-        Predlog = 0;
         OnPropertyChanged(nameof(VecNarucenoText));
         Parent?.ScheduleSave();
     }
@@ -96,7 +100,13 @@ public partial class MatricaRed : ObservableObject
     partial void OnVecNarucenoChanged(decimal value) => OnPropertyChanged(nameof(VecNarucenoText));
     partial void OnPreostaloZaPrijemChanged(decimal value) => OnPropertyChanged(nameof(VecNarucenoText));
 
-    partial void OnSelektovanaNijansaChanged(Shade? value) { Predlog = 0; Parent?.ScheduleSave(); }
+    partial void OnSelektovanaNijansaChanging(Shade? value)
+    {
+        if (!string.Equals(SelektovanaNijansa?.Name ?? string.Empty, value?.Name ?? string.Empty, StringComparison.OrdinalIgnoreCase))
+            Predlog = 0;
+    }
+
+    partial void OnSelektovanaNijansaChanged(Shade? value) => Parent?.ScheduleSave();
 
     private void OsveziNijanse(MaterialGroup? grupa)
     {
@@ -310,13 +320,13 @@ public partial class MatricaCenaViewModel : TabViewModelBase
                     var red = new MatricaRed
                     {
                         Parent = this,
-                        Grupa = Groups.FirstOrDefault(g => g.Id == row.GroupId),
-                        Predlog = row.PlannedQty
+                        Grupa = Groups.FirstOrDefault(g => g.Id == row.GroupId)
                     };
                     if (row.MaterialId.HasValue)
                     {
                         red.Materijal = AllMaterials.FirstOrDefault(m => m.Id == row.MaterialId.Value);
                     }
+                    red.Predlog = row.PlannedQty;
                     red.IsParanRed = Redovi.Count % 2 == 1;
                     Redovi.Add(red);
                     red.OsveziFiltriraneMaterijale();
