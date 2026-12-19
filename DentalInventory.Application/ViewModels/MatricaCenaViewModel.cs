@@ -35,8 +35,19 @@ public partial class MatricaRed : ObservableObject
     [ObservableProperty] private bool _isParanRed;
     [ObservableProperty] private bool _prikaziNijansu;
     [ObservableProperty] private decimal _vecNaruceno;
+    [ObservableProperty] private decimal _preostaloZaPrijem;
 
-    public string VecNarucenoText => $"{VecNaruceno:0.##} {Materijal?.Unit ?? string.Empty}".Trim();
+    public string VecNarucenoText
+    {
+        get
+        {
+            var unit = Materijal?.Unit ?? string.Empty;
+            var naruceno = $"{VecNaruceno:0.##} {unit}".Trim();
+            return PreostaloZaPrijem > 0
+                ? $"{naruceno} ({PreostaloZaPrijem:0.##} preostalo)"
+                : naruceno;
+        }
+    }
 
     public ObservableCollection<MaterialItem> FiltriraniMaterijali { get; } = new();
     public ObservableCollection<Shade> DostupneNijanse { get; } = new();
@@ -66,6 +77,7 @@ public partial class MatricaRed : ObservableObject
     }
 
     partial void OnVecNarucenoChanged(decimal value) => OnPropertyChanged(nameof(VecNarucenoText));
+    partial void OnPreostaloZaPrijemChanged(decimal value) => OnPropertyChanged(nameof(VecNarucenoText));
 
     partial void OnSelektovanaNijansaChanged(Shade? value) { Predlog = 0; Parent?.ScheduleSave(); }
 
@@ -229,16 +241,19 @@ public partial class MatricaCenaViewModel : TabViewModelBase
             if (row.Materijal == null)
             {
                 row.VecNaruceno = 0;
+                row.PreostaloZaPrijem = 0;
                 continue;
             }
 
             var shade = row.SelektovanaNijansa?.Name ?? row.Materijal.Shade ?? string.Empty;
-            row.VecNaruceno = orders
+            var matchingLines = orders
+                .Where(order => order.Status != "Zatvorena")
                 .SelectMany(order => order.Lines)
                 .Where(line => line.MaterialId == row.Materijal.Id
-                    && string.Equals(line.Shade ?? string.Empty, shade, StringComparison.OrdinalIgnoreCase)
-                    && line.RemainingQty > 0)
-                .Sum(line => line.RemainingQty);
+                    && string.Equals(line.Shade ?? string.Empty, shade, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            row.VecNaruceno = matchingLines.Sum(line => line.OrderedQty);
+            row.PreostaloZaPrijem = matchingLines.Sum(line => line.RemainingQty);
         }
     }
 
