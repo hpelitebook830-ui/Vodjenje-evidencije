@@ -408,7 +408,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <TextBlock Text="Matrica uporedbe cena" FontSize="20" FontWeight="Bold" Foreground="#1B6CA8" Margin="0,0,0,10"/>
+                    <TextBlock Text="Poređenje cena" FontSize="20" FontWeight="Bold" Foreground="#1B6CA8" Margin="0,0,0,10"/>
                     
                     <WrapPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
                         <TextBox Text="{Binding NoviDobavljacText, UpdateSourceTrigger=PropertyChanged}" 
@@ -438,13 +438,15 @@
                                     <ColumnDefinition Width="130"/>
                                     <ColumnDefinition Width="200"/>
                                     <ColumnDefinition Width="80"/>
+                                    <ColumnDefinition Width="112"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="1" Text="Grupa" FontWeight="Bold" VerticalAlignment="Center" Margin="5"/>
                                 <TextBlock Grid.Column="2" Text="Materijal" FontWeight="Bold" VerticalAlignment="Center" Margin="5"/>
                                 <TextBlock Grid.Column="3" Text="Nijansa" FontWeight="Bold" VerticalAlignment="Center" Margin="5"/>
+                                <TextBlock Grid.Column="4" Text="U porudžbini" FontWeight="Bold" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="3" ToolTip="Zbir neprimljene količine iz aktivnih porudžbina"/>
                                 
-                                <ItemsControl Grid.Column="4" ItemsSource="{Binding Suppliers}">
+                                <ItemsControl Grid.Column="5" ItemsSource="{Binding Suppliers}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
                                             <UniformGrid Rows="1"/>
@@ -492,6 +494,7 @@
                                                     <ColumnDefinition Width="130"/>
                                                     <ColumnDefinition Width="200"/>
                                                     <ColumnDefinition Width="80"/>
+                                                    <ColumnDefinition Width="112"/>
                                                     <ColumnDefinition Width="*"/>
                                                 </Grid.ColumnDefinitions>
                                                 
@@ -518,8 +521,9 @@
                                                           IsEnabled="{Binding PrikaziNijansu}"
                                                           Margin="0,0,5,0"
                                                           Padding="5"/>
+                                                <TextBlock Grid.Column="4" Text="{Binding VecNarucenoText}" VerticalAlignment="Center" HorizontalAlignment="Center" FontWeight="SemiBold" ToolTip="Količina koja je naručena, a još nije primljena"/>
                                                 
-                                                <ItemsControl Grid.Column="4" ItemsSource="{Binding Celije}" AlternationCount="2">
+                                                <ItemsControl Grid.Column="5" ItemsSource="{Binding Celije}" AlternationCount="2">
                                                     <ItemsControl.ItemsPanel>
                                                         <ItemsPanelTemplate>
                                                             <UniformGrid Rows="1"/>
