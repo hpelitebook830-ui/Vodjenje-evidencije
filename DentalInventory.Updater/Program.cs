@@ -96,12 +96,28 @@ internal static class Program
         var confirmation = UpdateInstaller.ConfirmationPath(target);
         if (File.Exists(confirmation)) File.Delete(confirmation);
 
-        using var process = Process.Start(new ProcessStartInfo(appPath)
+        Process process;
+        try
         {
-            WorkingDirectory = Path.GetFullPath(target),
-            UseShellExecute = true
-        }) ?? throw new InvalidOperationException("Nova verzija aplikacije nije mogla da se pokrene.");
+            process = Process.Start(new ProcessStartInfo(appPath)
+            {
+                WorkingDirectory = Path.GetFullPath(target),
+                UseShellExecute = true
+            }) ?? throw new InvalidOperationException("Nova verzija aplikacije nije mogla da se pokrene.");
+        }
+        catch
+        {
+            UpdateInstaller.Rollback(target);
+            Process.Start(new ProcessStartInfo(appPath)
+            {
+                WorkingDirectory = Path.GetFullPath(target),
+                UseShellExecute = true
+            });
+            throw;
+        }
 
+        using (process)
+        {
         var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
         while (DateTime.UtcNow < deadline)
         {
@@ -132,6 +148,7 @@ internal static class Program
         });
         Console.Error.WriteLine("Nova verzija nije potvrdila pokretanje. Vraćena je prethodna verzija.");
         return 2;
+        }
     }
 
     private static int ParseTimeout(IReadOnlyDictionary<string, string> options) =>
