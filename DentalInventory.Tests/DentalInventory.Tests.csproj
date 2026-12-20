@@ -18,5 +18,6 @@
     <ProjectReference Include="..\DentalInventory.Domain\DentalInventory.Domain.csproj" />
     <ProjectReference Include="..\DentalInventory.Application\DentalInventory.Application.csproj" />
     <ProjectReference Include="..\DentalInventory.Infrastructure\DentalInventory.Infrastructure.csproj" />
+    <ProjectReference Include="..\DentalInventory.Updater\DentalInventory.Updater.csproj" />
   </ItemGroup>
 </Project>
