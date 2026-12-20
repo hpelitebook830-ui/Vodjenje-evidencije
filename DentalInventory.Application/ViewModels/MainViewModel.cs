@@ -29,26 +29,19 @@ public partial class MainViewModel : ObservableObject
 
     public MainViewModel(
         IMaterialCatalogService catalog,
-        IInventoryService inventory,
         IBackupService backup,
-        IReceiptArchiveService receiptArchive,
-        ISupplierService supplierService,
-        IShadeCatalogService shadeService,
-        IPriceMatrixService priceMatrixService,
-        IProcurementOrderService orders,
-        IUpdateService updateService)
+        IUpdateService updateService,
+        MatricaCenaViewModel matricaVm,
+        PocetnaViewModel pocetnaVm,
+        StanjeViewModel stanjeVm,
+        PrijemRobeViewModel prijemVm,
+        TrosenjeViewModel trosenjeVm,
+        KatalogViewModel katalogVm,
+        NabavkaViewModel nabavkaVm,
+        IstorijaViewModel istorijaVm)
     {
         _backup = backup;
         _updateService = updateService;
-
-        var matricaVm = new MatricaCenaViewModel(catalog, supplierService, shadeService, priceMatrixService, orders);
-        var pocetnaVm = new PocetnaViewModel(inventory, catalog, orders);
-        var stanjeVm = new StanjeViewModel(inventory, catalog, orders);
-        var prijemVm = new PrijemRobeViewModel(inventory, orders);
-        var trosenjeVm = new TrosenjeViewModel(catalog, inventory, shadeService);
-        var katalogVm = new KatalogViewModel(catalog, supplierService, shadeService);
-        var nabavkaVm = new NabavkaViewModel(catalog, inventory, receiptArchive, shadeService, orders, supplierService);
-        var istorijaVm = new IstorijaViewModel(inventory);
 
         var pocetna = new MainSectionViewModel("🏠 Početna", pocetnaVm);
         var pregledStanja = new MainSectionViewModel("🧭 Pregled stanja", stanjeVm);
