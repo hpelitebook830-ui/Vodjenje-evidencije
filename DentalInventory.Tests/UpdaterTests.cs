@@ -24,6 +24,42 @@ public sealed class UpdaterTests
         Assert.Equal("new", await File.ReadAllTextAsync(Path.Combine(install, "DentalInventory.WPF.exe")));
         Assert.Equal("new-library", await File.ReadAllTextAsync(Path.Combine(install, "DentalInventory.dll")));
         Assert.Equal("user-data", await File.ReadAllTextAsync(Path.Combine(install, "data", "katalog.json")));
+        Assert.True(Directory.Exists(Path.Combine(install, ".update-backup")));
+    }
+
+    [Fact]
+    public async Task Rollback_RestoresPreviousApplicationVersion()
+    {
+        using var temp = new TemporaryDirectory();
+        var install = Directory.CreateDirectory(Path.Combine(temp.Path, "app")).FullName;
+        var appFile = Path.Combine(install, "DentalInventory.WPF.exe");
+        await File.WriteAllTextAsync(appFile, "old");
+        var package = CreatePackage(temp.Path, ("DentalInventory.WPF.exe", "new"));
+        await using var stream = File.OpenRead(package);
+        var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
+
+        await new UpdateInstaller().ApplyPackageAsync(package, install, hash);
+        UpdateInstaller.Rollback(install);
+
+        Assert.Equal("old", await File.ReadAllTextAsync(appFile));
+        Assert.False(Directory.Exists(Path.Combine(install, ".update-backup")));
+    }
+
+    [Fact]
+    public async Task Confirmation_RemovesRollbackBackupOnlyAfterSuccess()
+    {
+        using var temp = new TemporaryDirectory();
+        var install = Directory.CreateDirectory(Path.Combine(temp.Path, "app")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(install, "DentalInventory.WPF.exe"), "old");
+        var package = CreatePackage(temp.Path, ("DentalInventory.WPF.exe", "new"));
+        await using var stream = File.OpenRead(package);
+        var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
+
+        await new UpdateInstaller().ApplyPackageAsync(package, install, hash);
+        UpdateInstaller.ConfirmUpdate(install);
+
+        Assert.False(Directory.Exists(Path.Combine(install, ".update-backup")));
+        Assert.True(File.Exists(UpdateInstaller.ConfirmationPath(install)));
     }
 
     [Fact]
