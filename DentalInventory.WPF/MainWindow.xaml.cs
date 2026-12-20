@@ -21,6 +21,36 @@ public partial class MainWindow : Window
     private string _materialSearchText = string.Empty;
     private readonly ThemeManager _themeManager;
 
+    public MainWindow(
+        MainViewModel vm,
+        IMaterialCatalogService catalog,
+        ISupplierService supplierService,
+        IShadeCatalogService shadeService)
+    {
+        InitializeComponent();
+        _catalog = catalog;
+        _supplierService = supplierService;
+        _shadeService = shadeService;
+        _themeManager = new ThemeManager(this, UpdateThemeToggleContent);
+        DataContext = vm;
+
+        Loaded += (_, _) => _themeManager.ApplyThemeToTree();
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainViewModel.SelectedTab))
+                Dispatcher.BeginInvoke(_themeManager.ApplyThemeToTree, DispatcherPriority.Loaded);
+        };
+        foreach (var section in vm.Tabs.OfType<MainSectionViewModel>())
+        {
+            section.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(MainSectionViewModel.SelectedPage))
+                    Dispatcher.BeginInvoke(_themeManager.ApplyThemeToTree, DispatcherPriority.Loaded);
+            };
+        }
+    }
+
+
     private void ToggleTheme_Click(object sender, RoutedEventArgs e)
     {
         _themeManager.Toggle();
