@@ -57,8 +57,7 @@ public sealed class ProcurementAndCatalogTests
         await service.DeleteMaterialAsync(material.Id);
 
         var restartedService = new JsonMaterialCatalogService(paths);
-        var stored = Assert.Single((await restartedService.GetMaterialsAsync())
-            .Where(m => m.Id == material.Id));
+        var stored = Assert.Single(await restartedService.GetMaterialsAsync(), m => m.Id == material.Id);
 
         Assert.False(stored.IsActive);
         Assert.Equal("Test deaktivacija", stored.Name);
