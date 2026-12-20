@@ -120,7 +120,7 @@ public sealed class GitHubReleaseUpdateService : IUpdateService
         startInfo.ArgumentList.Add("--timeout-seconds");
         startInfo.ArgumentList.Add("120");
 
-        Process.Start(startInfo) ?? throw new InvalidOperationException("Ne mogu da pokrenem program za ažuriranje.");
+        _ = Process.Start(startInfo) ?? throw new InvalidOperationException("Ne mogu da pokrenem program za ažuriranje.");
         return Task.CompletedTask;
     }
 
