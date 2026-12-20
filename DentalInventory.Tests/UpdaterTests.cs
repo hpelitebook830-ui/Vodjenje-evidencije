@@ -15,6 +15,7 @@ public sealed class UpdaterTests
         Directory.CreateDirectory(Path.Combine(install, "data"));
         await File.WriteAllTextAsync(Path.Combine(install, "DentalInventory.WPF.exe"), "old");
         await File.WriteAllTextAsync(Path.Combine(install, "data", "katalog.json"), "user-data");
+        await File.WriteAllTextAsync(Path.Combine(install, "izvestaj_20261220.xlsx"), "user-report");
 
         var package = CreatePackage(temp.Path, ("DentalInventory.WPF.exe", "new"), ("DentalInventory.dll", "new-library"), ("data/katalog.json", "package-data"));
         var hash = await ComputeSha256Async(package);
@@ -24,6 +25,7 @@ public sealed class UpdaterTests
         Assert.Equal("new", await File.ReadAllTextAsync(Path.Combine(install, "DentalInventory.WPF.exe")));
         Assert.Equal("new-library", await File.ReadAllTextAsync(Path.Combine(install, "DentalInventory.dll")));
         Assert.Equal("user-data", await File.ReadAllTextAsync(Path.Combine(install, "data", "katalog.json")));
+        Assert.Equal("user-report", await File.ReadAllTextAsync(Path.Combine(install, "izvestaj_20261220.xlsx")));
         Assert.True(Directory.Exists(Path.Combine(install, ".update-backup")));
     }
 
