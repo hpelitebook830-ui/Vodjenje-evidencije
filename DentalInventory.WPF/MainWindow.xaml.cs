@@ -62,12 +62,12 @@ public partial class MainWindow : Window
     {
         if (ThemeToggleButton == null) return;
         ThemeToggleButton.Content = _sidebarExpanded
-            ? (_isDarkTheme ? "☀ Svetla tema" : "🌙 Tamna tema")
-            : (_isDarkTheme ? "☀" : "🌙");
+            ? (_themeManager.IsDarkTheme ? "☀ Svetla tema" : "🌙 Tamna tema")
+            : (_themeManager.IsDarkTheme ? "☀" : "🌙");
         ThemeToggleButton.Width = _sidebarExpanded ? double.NaN : 48;
         ThemeToggleButton.Margin = _sidebarExpanded ? new Thickness(6, 0, 6, 12) : new Thickness(0, 0, 0, 8);
         ThemeToggleButton.HorizontalContentAlignment = HorizontalAlignment.Center;
-        ThemeToggleButton.ToolTip = _isDarkTheme ? "Prebaci na svetlu temu" : "Prebaci na tamnu temu";
+        ThemeToggleButton.ToolTip = _themeManager.IsDarkTheme ? "Prebaci na svetlu temu" : "Prebaci na tamnu temu";
     }
 
     private static T? FindVisualChild<T>(DependencyObject parent, string name) where T : FrameworkElement
