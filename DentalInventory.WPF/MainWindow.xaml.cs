@@ -33,6 +33,7 @@ public partial class MainWindow : Window
         _shadeService = shadeService;
         _themeManager = new ThemeManager(this, UpdateThemeToggleContent);
         DataContext = vm;
+        vm.UpdateInstallationStarted += (_, _) => Dispatcher.BeginInvoke(new Action(() => Application.Current.Shutdown()));
 
         Loaded += (_, _) => _themeManager.ApplyThemeToTree();
         vm.PropertyChanged += (_, e) =>
