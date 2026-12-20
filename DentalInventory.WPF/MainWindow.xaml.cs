@@ -72,6 +72,18 @@ public partial class MainWindow : Window
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
         var menu = new ContextMenu();
+        // ContextMenu se prikazuje u zasebnom popup stablu, zato mu eksplicitno
+        // prosleđujemo resurse i stilove aktivne teme.
+        foreach (var key in new[] { "ThemeSurfaceBrush", "ThemeTextBrush", "ThemeBorderBrush", "ThemeSidebarTileBrush" })
+            if (TryFindResource(key) is object brush) menu.Resources[key] = brush;
+        if (TryFindResource(typeof(MenuItem)) is Style menuItemStyle)
+            menu.Resources[typeof(MenuItem)] = menuItemStyle;
+        if (TryFindResource(typeof(ContextMenu)) is Style contextMenuStyle)
+            menu.Style = contextMenuStyle;
+        menu.Background = TryFindResource("ThemeSurfaceBrush") as Brush;
+        menu.Foreground = TryFindResource("ThemeTextBrush") as Brush;
+        menu.BorderBrush = TryFindResource("ThemeBorderBrush") as Brush;
+
         var theme = new MenuItem { Header = "🎨 Tema" };
         var light = new MenuItem { Header = "Svetla tema", IsCheckable = true, IsChecked = !_themeManager.IsDarkTheme };
         var dark = new MenuItem { Header = "Tamna tema", IsCheckable = true, IsChecked = _themeManager.IsDarkTheme };
@@ -84,7 +96,7 @@ public partial class MainWindow : Window
         var backup = new MenuItem { Header = "💾 Napravi backup" };
         backup.Click += async (_, _) => await CreateBackupFromMenuAsync();
         menu.Items.Add(backup);
-        var update = new MenuItem { Header = "↻ Ažuriranje iz ZIP fajla" };
+        var update = new MenuItem { Header = "↻ Ažuriranje" };
         update.Click += async (_, _) => await InstallUpdateFromMenuAsync();
         menu.Items.Add(update);
         menu.PlacementTarget = SettingsSidebarButton;
@@ -220,8 +232,6 @@ public partial class MainWindow : Window
         SettingsSidebarButton.Margin = _sidebarExpanded ? new Thickness(6, 0, 6, 8) : new Thickness(0, 0, 0, 8);
         SettingsSidebarButton.HorizontalContentAlignment = _sidebarExpanded ? HorizontalAlignment.Left : HorizontalAlignment.Center;
         SettingsSidebarButton.ToolTip = "Tema, backup i ažuriranje";
-        if (SidebarStatusText != null)
-            SidebarStatusText.Visibility = _sidebarExpanded ? Visibility.Visible : Visibility.Collapsed;
         if (SidebarBackupInfo != null)
             SidebarBackupInfo.Visibility = _sidebarExpanded ? Visibility.Visible : Visibility.Collapsed;
     }
