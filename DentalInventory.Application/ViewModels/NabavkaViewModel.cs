@@ -14,12 +14,14 @@ public sealed class BasketSupplierGroup
     public ObservableCollection<BasketItem> Items { get; }
     public int ItemCount => Items.Count;
     public System.Windows.Input.ICommand RemoveCommand { get; }
+    public System.Windows.Input.ICommand EditCommand { get; }
 
-    public BasketSupplierGroup(string supplierName, IEnumerable<BasketItem> items, System.Windows.Input.ICommand removeCommand)
+    public BasketSupplierGroup(string supplierName, IEnumerable<BasketItem> items, System.Windows.Input.ICommand removeCommand, System.Windows.Input.ICommand editCommand)
     {
         SupplierName = supplierName;
         Items = new ObservableCollection<BasketItem>(items);
         RemoveCommand = removeCommand;
+        EditCommand = editCommand;
     }
 }
 
@@ -48,6 +50,8 @@ public partial class NabavkaViewModel : TabViewModelBase
     [ObservableProperty] private string _rokText = string.Empty;
     [ObservableProperty] private string _statusMessage = string.Empty;
     [ObservableProperty] private bool _prikaziNijansu;
+    [ObservableProperty] private bool _isEditingBasketItem;
+    private BasketItem? _editingBasketItem;
 
     public NabavkaViewModel(
         IMaterialCatalogService catalog,
@@ -78,7 +82,7 @@ public partial class NabavkaViewModel : TabViewModelBase
                      : s.Draft.Dobavljac.Trim())
                  .OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase))
         {
-            BasketGroups.Add(new BasketSupplierGroup(grupa.Key, grupa, UkloniStavkuCommand));
+            BasketGroups.Add(new BasketSupplierGroup(grupa.Key, grupa, UkloniStavkuCommand, IzmeniStavkuCommand));
         }
     }
 
@@ -101,6 +105,70 @@ public partial class NabavkaViewModel : TabViewModelBase
     {
         if (stavka == null || !Basket.Remove(stavka)) return;
         StatusMessage = $"✓ Uklonjena stavka: {stavka.Draft.Materijal}.";
+    }
+
+    [RelayCommand]
+    private void IzmeniStavku(BasketItem? stavka)
+    {
+        if (stavka == null) return;
+        _editingBasketItem = stavka;
+        Dobavljac = stavka.Draft.Dobavljac;
+        SelectedMaterial = FilteredMaterials.FirstOrDefault(m => m.Id == stavka.MaterialId)
+            ?? FilteredMaterials.FirstOrDefault(m => m.Name == stavka.Draft.Materijal);
+        SelectedShade = AllShades.FirstOrDefault(s => s.Name == stavka.Draft.Nijansa);
+        KolicinaText = stavka.Draft.Kolicina.ToString(CultureInfo.CurrentCulture);
+        var ukupnaCena = stavka.Draft.Cena > 0 ? stavka.Draft.Cena : stavka.Draft.CenaPoJedinici * stavka.Draft.Kolicina;
+        CenaText = ukupnaCena > 0 ? ukupnaCena.ToString(CultureInfo.CurrentCulture) : string.Empty;
+        RokText = stavka.Draft.RokTrajanja;
+        IsEditingBasketItem = true;
+        StatusMessage = $"Izmena stavke: {stavka.Draft.Materijal}. Ispravite podatke i sačuvajte izmenu.";
+    }
+
+    [RelayCommand]
+    private void OtkaziIzmenuStavke()
+    {
+        _editingBasketItem = null;
+        IsEditingBasketItem = false;
+        Dobavljac = string.Empty; SelectedMaterial = null; SelectedShade = null;
+        KolicinaText = string.Empty; CenaText = string.Empty; RokText = string.Empty;
+        StatusMessage = "Izmena je otkazana.";
+    }
+
+    [RelayCommand]
+    private void SacuvajIzmenuStavke()
+    {
+        var stavka = _editingBasketItem;
+        if (stavka == null) return;
+        if (string.IsNullOrWhiteSpace(Dobavljac)) { StatusMessage = "⚠ Unesite dobavljača."; return; }
+        if (SelectedMaterial == null || !SelectedMaterial.IsActive) { StatusMessage = "⚠ Izaberite aktivan materijal."; return; }
+        if (!decimal.TryParse(KolicinaText.Replace(",", "."), NumberStyles.Number, CultureInfo.InvariantCulture, out var kolicina) || kolicina <= 0)
+        { StatusMessage = "⚠ Količina mora biti broj veći od 0."; return; }
+        decimal ukupnaCena = 0;
+        if (!string.IsNullOrWhiteSpace(CenaText) && (!decimal.TryParse(CenaText.Replace(",", "."), NumberStyles.Number, CultureInfo.InvariantCulture, out ukupnaCena) || ukupnaCena < 0))
+        { StatusMessage = "⚠ Cena mora biti broj nula ili veći."; return; }
+        string parsedRok = string.Empty;
+        if (!string.IsNullOrWhiteSpace(RokText))
+        {
+            var formats = new[] { "d.M.yyyy", "dd.MM.yyyy", "yyyy-MM-dd" };
+            if (!DateTime.TryParseExact(RokText.Trim(), formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var datum))
+            { StatusMessage = "⚠ Datum roka mora biti u formatu Dan.Mesec.Godina ili GGGG-MM-DD."; return; }
+            parsedRok = datum.ToString("yyyy-MM-dd");
+        }
+        stavka.MaterialId = SelectedMaterial.Id;
+        stavka.Draft.Dobavljac = Dobavljac.Trim();
+        stavka.Draft.Kategorija = Groups.FirstOrDefault(g => g.Id == SelectedMaterial.GroupId)?.Name ?? string.Empty;
+        stavka.Draft.Materijal = SelectedMaterial.Name;
+        stavka.Draft.Nijansa = PrikaziNijansu ? (SelectedShade?.Name ?? string.Empty) : string.Empty;
+        stavka.Draft.Jedinica = SelectedMaterial.Unit;
+        stavka.Draft.Kolicina = kolicina;
+        stavka.Draft.Cena = ukupnaCena;
+        stavka.Draft.CenaPoJedinici = Math.Round(ukupnaCena / kolicina, 2);
+        stavka.Draft.RokTrajanja = parsedRok;
+        _editingBasketItem = null; IsEditingBasketItem = false;
+        Dobavljac = string.Empty; SelectedMaterial = null; SelectedShade = null;
+        KolicinaText = string.Empty; CenaText = string.Empty; RokText = string.Empty;
+        OsveziGrupeKorpe();
+        StatusMessage = $"✓ Izmena sačuvana: {stavka.Draft.Materijal}.";
     }
 
     private async Task InitializeAsync()
