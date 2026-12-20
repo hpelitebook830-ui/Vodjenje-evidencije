@@ -170,13 +170,26 @@ public sealed class UpdateInstaller
     {
         foreach (var file in Directory.GetFiles(directory))
         {
-            File.Delete(file);
+            if (IsApplicationOwnedFile(file))
+                File.Delete(file);
         }
         foreach (var subdirectory in Directory.GetDirectories(directory))
         {
             if (PreservedDirectories.Contains(Path.GetFileName(subdirectory))) continue;
-            Directory.Delete(subdirectory, recursive: true);
+            if (Path.GetFileName(subdirectory).StartsWith("DentalInventory.", StringComparison.OrdinalIgnoreCase))
+                Directory.Delete(subdirectory, recursive: true);
         }
+    }
+
+    private static bool IsApplicationOwnedFile(string path)
+    {
+        var name = Path.GetFileName(path);
+        return name.StartsWith("DentalInventory.", StringComparison.OrdinalIgnoreCase)
+            && (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                || name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
+                || name.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase)
+                || name.EndsWith(".deps.json", StringComparison.OrdinalIgnoreCase)
+                || name.EndsWith(".runtimeconfig.json", StringComparison.OrdinalIgnoreCase));
     }
 
     private static void RestoreBackup(string target, string backup)
