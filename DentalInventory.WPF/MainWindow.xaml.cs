@@ -137,7 +137,7 @@ public partial class MainWindow : Window
             var package = new DownloadedUpdate(dialog.FileName, hash);
             _viewModel.StatusText = "ZIP je proveren. Pokrećem instalaciju; program će se zatvoriti i ponovo pokrenuti...";
             await _updateService.StartInstallerAsync(package, AppContext.BaseDirectory, Environment.ProcessId);
-            _viewModel.UpdateInstallationStarted?.Invoke(_viewModel, EventArgs.Empty);
+            Dispatcher.BeginInvoke(new Action(Close));
         }
         catch (Exception ex)
         {
