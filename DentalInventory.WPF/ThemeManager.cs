@@ -96,6 +96,14 @@ public sealed class ThemeManager
         _window.Resources["ThemeSelectedCellBorderBrush"] = Brush(_isDarkTheme ? "#65D995" : "#7FBF7F");
         _window.Resources["ThemeMatrixAlternateCellBrush"] = Brush(_isDarkTheme ? "#22334B" : "#F9F9F9");
         _window.Resources["ThemeMatrixCellBorderBrush"] = Brush(_isDarkTheme ? "#3C506B" : "#E0E0E0");
+        _window.Resources["ThemeTableAlternateBrush"] = Brush(_isDarkTheme ? "#1C3048" : "#EFF4FA");
+        _window.Resources["ThemeGlassBorderBrush"] = Brush(_isDarkTheme ? "#587795" : "#B8CDE2");
+        _window.Resources["GlassBlueBrush"] = GlassGradient(_isDarkTheme ? "#29435F" : "#F8FBFF", _isDarkTheme ? "#1C3048" : "#DFECFA");
+        _window.Resources["GlassGreenBrush"] = GlassGradient(_isDarkTheme ? "#24483B" : "#F7FCF8", _isDarkTheme ? "#1A342C" : "#DDEFE3");
+        _window.Resources["GlassOrangeBrush"] = GlassGradient(_isDarkTheme ? "#4B3928" : "#FFFBF5", _isDarkTheme ? "#382A1E" : "#F8E7D2");
+        _window.Resources["GlassRedBrush"] = GlassGradient(_isDarkTheme ? "#4A2D35" : "#FFF8F8", _isDarkTheme ? "#382129" : "#F2DDDF");
+        _window.Resources["GlassPurpleBrush"] = GlassGradient(_isDarkTheme ? "#403451" : "#FCFAFF", _isDarkTheme ? "#30263F" : "#EAE1F5");
+        _window.Resources["GlassNeutralBrush"] = GlassGradient(_isDarkTheme ? "#1C3048" : "#FFFFFF", _isDarkTheme ? "#14253A" : "#EAF1F8");
 
         _updateToggleContent?.Invoke();
 
@@ -136,6 +144,14 @@ public sealed class ThemeManager
         if (element is Border bestPriceBorder
             && ReferenceEquals(bestPriceBorder.Style, _window.TryFindResource("BestPriceCell")))
             return;
+
+        if (element is Border glassBorder && glassBorder.Tag is string glassTag
+            && glassTag.StartsWith("Glass", StringComparison.Ordinal))
+        {
+            glassBorder.SetResourceReference(Border.BackgroundProperty, glassTag + "Brush");
+            glassBorder.SetResourceReference(Border.BorderBrushProperty, "ThemeGlassBorderBrush");
+            return;
+        }
 
         if (!_themeSnapshots.TryGetValue(element, out var snapshot))
         {
@@ -359,6 +375,17 @@ public sealed class ThemeManager
         return $"#{rr:X2}{gg:X2}{bb:X2}";
     }
     private static string ColorToHex(Color color) => $"#{color.R:X2}{color.G:X2}{color.B:X2}";
+
+    private static LinearGradientBrush GlassGradient(string top, string bottom)
+    {
+        var brush = new LinearGradientBrush(
+            (Color)ColorConverter.ConvertFromString(top),
+            (Color)ColorConverter.ConvertFromString(bottom),
+            new Point(0, 0),
+            new Point(0, 1));
+        brush.Freeze();
+        return brush;
+    }
 
     private static SolidColorBrush Brush(string value)
     {
