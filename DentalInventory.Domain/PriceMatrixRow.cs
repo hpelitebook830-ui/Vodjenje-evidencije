@@ -7,7 +7,7 @@ public sealed class PriceMatrixRow
     public Guid? MaterialId { get; set; }
     // Količina predložena za naručivanje iz Pregleda stanja.
     public decimal PlannedQty { get; set; }
-    public Dictionary<Guid, SupplierOfferCell> Offers { get; } = new();
+    public Dictionary<Guid, SupplierOfferCell> Offers { get; set; } = new();
 }
 
 public sealed class SupplierOfferCell
