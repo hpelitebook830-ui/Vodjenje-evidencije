@@ -1,4 +1,5 @@
 using DentalInventory.Domain;
+using Xunit;
 using DentalInventory.Infrastructure.Json;
 
 namespace DentalInventory.Tests;
