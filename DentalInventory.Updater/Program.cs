@@ -36,6 +36,8 @@ internal static class Program
                 || !options.TryGetValue("--sha256", out var hash))
                 throw new ArgumentException("Nedostaju obavezni argumenti. Pokrenite sa --help.");
 
+            if (RelaunchFromExternalCopyIfNeeded(args, target)) return 0;
+
             var processId = options.TryGetValue("--wait-pid", out var pidText)
                 && int.TryParse(pidText, out var pid) ? pid : 0;
 
@@ -52,6 +54,34 @@ internal static class Program
             Console.Error.WriteLine($"Ažuriranje nije primenjeno: {ex.Message}");
             return 1;
         }
+    }
+
+    private static bool RelaunchFromExternalCopyIfNeeded(string[] args, string target)
+    {
+        var currentExecutable = Environment.ProcessPath;
+        var installedUpdater = Path.Combine(Path.GetFullPath(target), "DentalInventory.Updater.exe");
+        if (string.IsNullOrWhiteSpace(currentExecutable)
+            || !Path.GetFullPath(currentExecutable).Equals(installedUpdater, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var externalDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "DentalInventory", "Updater");
+        Directory.CreateDirectory(externalDirectory);
+        var externalExecutable = Path.Combine(externalDirectory, "DentalInventory.Updater.exe");
+        File.Copy(currentExecutable, externalExecutable, overwrite: true);
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = externalExecutable,
+            WorkingDirectory = externalDirectory,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden
+        };
+        foreach (var argument in args) startInfo.ArgumentList.Add(argument);
+        Process.Start(startInfo) ?? throw new InvalidOperationException("Ne mogu da pokrenem privremenu kopiju programa za ažuriranje.");
+        return true;
     }
 
     private static async Task<int> LaunchAndConfirmAsync(string target, string executable, int timeoutSeconds)
