@@ -155,8 +155,6 @@ public sealed class UpdateInstaller
         Directory.CreateDirectory(destination);
         foreach (var file in Directory.GetFiles(source))
         {
-            if (Path.GetFileName(file).Equals("DentalInventory.Updater.exe", StringComparison.OrdinalIgnoreCase))
-                continue;
             File.Copy(file, Path.Combine(destination, Path.GetFileName(file)), overwrite: true);
         }
 
@@ -172,8 +170,6 @@ public sealed class UpdateInstaller
     {
         foreach (var file in Directory.GetFiles(directory))
         {
-            if (Path.GetFileName(file).Equals("DentalInventory.Updater.exe", StringComparison.OrdinalIgnoreCase))
-                continue;
             File.Delete(file);
         }
         foreach (var subdirectory in Directory.GetDirectories(directory))
