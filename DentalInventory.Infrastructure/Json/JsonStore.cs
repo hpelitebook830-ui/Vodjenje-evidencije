@@ -34,11 +34,6 @@ public static class JsonStore
         }
     }
 
-    public static void Save<T>(string path, T data)
-    {
-        SaveAtomic(path, data);
-    }
-
     /// <summary>Atomsko pisanje — piše u .tmp pa premešta, da ne ostane polovičan fajl ako padne struja.</summary>
     public static void SaveAtomic<T>(string path, T data)
     {
