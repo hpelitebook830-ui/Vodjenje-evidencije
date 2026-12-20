@@ -19,10 +19,10 @@ public sealed class AppPaths
     public string BackupDir { get; }
     public string RacuniDir { get; }
 
-    public AppPaths(string? baseDir = null)
+    public AppPaths(string? baseDir = null, string? storageDir = null)
     {
         BaseDir = baseDir ?? AppContext.BaseDirectory;
-        StorageDir = Path.Combine(
+        StorageDir = storageDir ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "DentalInventory");
         DataDir = Path.Combine(StorageDir, "data");
