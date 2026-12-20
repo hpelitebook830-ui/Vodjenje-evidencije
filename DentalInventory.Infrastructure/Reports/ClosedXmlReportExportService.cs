@@ -2,9 +2,10 @@ using System.Globalization;
 using System.Text;
 using ClosedXML.Excel;
 using DentalInventory.Application.Abstractions;
+using DentalInventory.Infrastructure.Json;
 using DentalInventory.Domain;
 
-namespace DentalInventory.Infrastructure.Json;
+DentalInventory.Infrastructure.Reports;
 
 public sealed class ClosedXmlReportExportService : IReportExportService
 {

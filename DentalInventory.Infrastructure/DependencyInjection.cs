@@ -1,6 +1,8 @@
 using DentalInventory.Application.Abstractions;
 using DentalInventory.Infrastructure.Json;
 using DentalInventory.Infrastructure.Updates;
+using DentalInventory.Infrastructure.Receipts;
+using DentalInventory.Infrastructure.Reports;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DentalInventory.Infrastructure;

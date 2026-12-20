@@ -1,7 +1,8 @@
 using System.Text;
 using DentalInventory.Application.Abstractions;
+using DentalInventory.Infrastructure.Json;
 
-namespace DentalInventory.Infrastructure.Json;
+DentalInventory.Infrastructure.Receipts;
 
 public sealed class FileSystemReceiptArchiveService : IReceiptArchiveService
 {
