@@ -28,6 +28,9 @@ jobs:
       - name: Build
         run: dotnet build DentalInventory.slnx --configuration Release --no-restore
 
+      - name: Run automated regression tests
+        run: dotnet test DentalInventory.Tests/DentalInventory.Tests.csproj --configuration Release --no-build
+
       - name: Publish Windows x64 application
         run: dotnet publish DentalInventory.WPF/DentalInventory.WPF.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output ./publish
 
