@@ -72,7 +72,8 @@ public partial class App : System.Windows.Application
     private static void ConfirmPendingUpdate()
     {
         var updaterPath = Path.Combine(AppContext.BaseDirectory, "DentalInventory.Updater.exe");
-        if (!File.Exists(updaterPath)) return;
+        var pendingBackup = Path.Combine(AppContext.BaseDirectory, ".update-backup");
+        if (!Directory.Exists(pendingBackup) || !File.Exists(updaterPath)) return;
 
         try
         {
