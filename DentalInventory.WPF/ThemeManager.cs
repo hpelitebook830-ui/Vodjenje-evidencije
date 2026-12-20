@@ -80,7 +80,7 @@ public sealed class ThemeManager
 
     public void ApplyThemeToTree()
     {
-        if (!IsLoaded) return;
+        if (!_window.IsLoaded) return;
 
         _window.Background = Brush(_isDarkTheme ? "#0B1424" : "#F3F7FC");
         _window.Resources["ThemeSurfaceBrush"] = Brush(_isDarkTheme ? "#15263C" : "#FFFFFF");
