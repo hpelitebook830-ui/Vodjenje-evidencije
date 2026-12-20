@@ -992,7 +992,7 @@
                                                 <TextBlock Text="{Binding PredlogZaNabavku, StringFormat={}{0:0.##}}"
                                                            Width="62" VerticalAlignment="Center" FontWeight="SemiBold"
                                                            TextAlignment="Right" Margin="0,0,8,0"/>
-                                                <Button Content="Dodaj u poređenje"
+                                                <Button Content="Naruči ovu količinu"
                                                         Command="{Binding DataContext.NaruciPreporucenuKolicinuCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                         CommandParameter="{Binding}"
                                                         ToolTip="Dodaj materijal u Poređenje cena. Ako nema preporučene količine, količinu možeš uneti kasnije u Nabavci."
@@ -1003,14 +1003,11 @@
                                                         <Style TargetType="Button">
                                                             <Setter Property="Background" Value="#1B6CA8"/>
                                                             <Setter Property="Foreground" Value="White"/>
-                                                            <Setter Property="Content" Value="Dodaj u poređenje"/>
+                                                            <Setter Property="Content" Value="Naruči ovu količinu"/>
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding PredlogZaNabavku}" Value="0">
                                                                     <Setter Property="Content" Value="Dodaj u poređenje"/>
                                                                     <Setter Property="Background" Value="#607D8B"/>
-                                                                </DataTrigger>
-                                                                <DataTrigger Binding="{Binding PredlogZaNabavku}" Value="1">
-                                                                    <Setter Property="Content" Value="Naruči ovu količinu"/>
                                                                 </DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
