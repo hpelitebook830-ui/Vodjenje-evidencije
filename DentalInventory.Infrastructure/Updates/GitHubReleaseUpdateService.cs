@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using DentalInventory.Application.Abstractions;
 
-namespace DentalInventory.Infrastructure.Json;
+namespace DentalInventory.Infrastructure.Updates;
 
 /// <summary>
 /// Preuzima zvanična izdanja sa GitHub Releases. Paket se prihvata tek nakon
