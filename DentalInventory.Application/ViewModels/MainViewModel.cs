@@ -10,6 +10,11 @@ public partial class MainViewModel : ObservableObject
     public IAsyncRelayCommand PripremiNabavkuCommand { get; }
 
     private readonly IBackupService _backup;
+    private readonly IUpdateService _updateService;
+    private UpdateRelease? _availableUpdate;
+
+    [ObservableProperty] private string _updateButtonText = "↻ Proveri ažuriranja";
+    public event EventHandler? UpdateInstallationStarted;
 
     [ObservableProperty] private string _statusText = "Spremno.";
     [ObservableProperty] private string _backupInfo = "Nema backup-a";
@@ -30,9 +35,11 @@ public partial class MainViewModel : ObservableObject
         ISupplierService supplierService,
         IShadeCatalogService shadeService,
         IPriceMatrixService priceMatrixService,
-        IProcurementOrderService orders)
+        IProcurementOrderService orders,
+        IUpdateService updateService)
     {
         _backup = backup;
+        _updateService = updateService;
 
         var matricaVm = new MatricaCenaViewModel(catalog, supplierService, shadeService, priceMatrixService, orders);
         var pocetnaVm = new PocetnaViewModel(inventory, catalog, orders);
@@ -115,6 +122,44 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             StatusText = $"Greška: {ex.Message}";
+        }
+    }
+
+
+    [RelayCommand]
+    private async Task ProveriAzuriranjeAsync()
+    {
+        try
+        {
+            if (_availableUpdate == null)
+            {
+                StatusText = "Proveravam dostupna ažuriranja...";
+                var currentVersion = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "5.3.0";
+                _availableUpdate = await _updateService.CheckForUpdateAsync(currentVersion);
+
+                if (_availableUpdate == null)
+                {
+                    UpdateButtonText = "↻ Proveri ažuriranja";
+                    StatusText = "DentalInventory je ažuran.";
+                    return;
+                }
+
+                UpdateButtonText = $"⬇ Instaliraj {_availableUpdate.Version}";
+                StatusText = $"Dostupna je verzija {_availableUpdate.Version}. Kliknite ponovo da je instalirate.";
+                return;
+            }
+
+            UpdateButtonText = "Preuzimam...";
+            var downloaded = await _updateService.DownloadUpdateAsync(_availableUpdate);
+            StatusText = $"Verzija {_availableUpdate.Version} je preuzeta i proverena. Zatvaram program radi instalacije...";
+            await _updateService.StartInstallerAsync(downloaded, AppContext.BaseDirectory, Environment.ProcessId);
+            UpdateInstallationStarted?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            _availableUpdate = null;
+            UpdateButtonText = "↻ Proveri ažuriranja";
+            StatusText = $"Ažuriranje nije pokrenuto: {ex.Message}";
         }
     }
 
