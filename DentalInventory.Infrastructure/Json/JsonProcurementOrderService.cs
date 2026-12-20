@@ -1,5 +1,4 @@
 using DentalInventory.Application.Abstractions;
-using DentalInventory.Application.Seed;
 using DentalInventory.Domain;
 
 namespace DentalInventory.Infrastructure.Json;

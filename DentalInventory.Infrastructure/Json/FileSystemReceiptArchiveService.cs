@@ -1,8 +1,5 @@
-using System.Globalization;
 using System.Text;
-using ClosedXML.Excel;
 using DentalInventory.Application.Abstractions;
-using DentalInventory.Domain;
 
 namespace DentalInventory.Infrastructure.Json;
 
