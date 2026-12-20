@@ -1311,18 +1311,10 @@
                     <TextBlock DockPanel.Dock="Top" Text="DENTAL INVENTORY" Foreground="{DynamicResource ThemeSidebarTextBrush}"
                                FontSize="11" FontWeight="Bold" Margin="10,12,8,8"/>
                     <StackPanel DockPanel.Dock="Bottom" Margin="0,0,0,2">
-                        <Button x:Name="ThemeToggleButton" Content="🌙 Tamna tema" Click="ToggleTheme_Click"
+                        <Button x:Name="SettingsSidebarButton" Content="⚙ Podešavanja" Click="Settings_Click"
                                 Margin="6,0,6,8" Padding="10,8" HorizontalContentAlignment="Left"
                                 Background="{DynamicResource ThemeSidebarTileBrush}" Foreground="{DynamicResource ThemeSidebarTextBrush}" BorderThickness="0"
-                                Cursor="Hand" ToolTip="Uključi ili isključi tamnu temu"/>
-                        <Button x:Name="UpdateSidebarButton" Content="{Binding UpdateButtonText}" Command="{Binding ProveriAzuriranjeCommand}"
-                                Background="#1565C0" Foreground="White" Padding="9,8" Margin="6,0,6,6"
-                                HorizontalContentAlignment="Left" BorderThickness="0" Cursor="Hand"
-                                ToolTip="Proveri ili instaliraj ažuriranje"/>
-                        <Button x:Name="BackupSidebarButton" Content="💾 Backup" Command="{Binding BackupCommand}"
-                                Background="#2E7D32" Foreground="White" Padding="9,8" Margin="6,0,6,8"
-                                HorizontalContentAlignment="Left" BorderThickness="0" Cursor="Hand"
-                                ToolTip="Napravi rezervnu kopiju podataka"/>
+                                Cursor="Hand" ToolTip="Tema, backup i ažuriranje"/>
                         <TextBlock x:Name="SidebarStatusText" Text="{Binding StatusText}" Foreground="{DynamicResource ThemeSidebarTextBrush}"
                                    FontSize="11" FontWeight="SemiBold" TextWrapping="Wrap" Margin="8,2,8,4"/>
                         <TextBlock x:Name="SidebarBackupInfo" Text="{Binding BackupInfo}" Foreground="{DynamicResource ThemeSidebarTextBrush}"
