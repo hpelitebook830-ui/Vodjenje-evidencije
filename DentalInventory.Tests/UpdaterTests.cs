@@ -51,8 +51,7 @@ public sealed class UpdaterTests
         var install = Directory.CreateDirectory(Path.Combine(temp.Path, "app")).FullName;
         await File.WriteAllTextAsync(Path.Combine(install, "DentalInventory.WPF.exe"), "old");
         var package = CreatePackage(temp.Path, ("DentalInventory.WPF.exe", "new"));
-        await using var stream = File.OpenRead(package);
-        var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
+        var hash = await ComputeSha256Async(package);
 
         await new UpdateInstaller().ApplyPackageAsync(package, install, hash);
         UpdateInstaller.ConfirmUpdate(install);
@@ -90,7 +89,7 @@ public sealed class UpdaterTests
             await using var writer = new StreamWriter(entry.Open());
             await writer.WriteAsync("bad");
         }
-        var hash = Convert.ToHexString(await SHA256.HashDataAsync(File.OpenRead(package)));
+        var hash = await ComputeSha256Async(package);
 
         await Assert.ThrowsAsync<InvalidDataException>(() =>
             new UpdateInstaller().ApplyPackageAsync(package, install, hash));
