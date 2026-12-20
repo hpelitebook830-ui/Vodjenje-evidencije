@@ -153,13 +153,7 @@ public sealed class ClosedXmlReportExportService : IReportExportService
         // List 1: Stanje
         var ws1 = wb.Worksheets.Add("Stanje zaliha");
         var headers1 = new[] { "Kategorija", "Materijal", "Nijansa", "Stanje", "Jedinica", "Min. zaliha", "Status" };
-        for (int c = 0; c < headers1.Length; c++)
-        {
-            ws1.Cell(1, c + 1).Value = headers1[c];
-            ws1.Cell(1, c + 1).Style.Font.Bold = true;
-            ws1.Cell(1, c + 1).Style.Fill.BackgroundColor = XLColor.FromHtml("#1F3A60");
-            ws1.Cell(1, c + 1).Style.Font.FontColor = XLColor.White;
-        }
+        WriteHeader(ws1, headers1);
 
         int row = 2;
         foreach (var m in materials)
@@ -182,13 +176,7 @@ public sealed class ClosedXmlReportExportService : IReportExportService
         var ws2 = wb.Worksheets.Add("Transakcije");
         var headers2 = new[] { "Datum", "Tip", "Dobavljač", "Kategorija", "Materijal", "Nijansa",
                                "Količina", "Jedinica", "Ukupna cena", "Cena/jed", "Rok", "Račun", "Napomena" };
-        for (int c = 0; c < headers2.Length; c++)
-        {
-            ws2.Cell(1, c + 1).Value = headers2[c];
-            ws2.Cell(1, c + 1).Style.Font.Bold = true;
-            ws2.Cell(1, c + 1).Style.Fill.BackgroundColor = XLColor.FromHtml("#1F3A60");
-            ws2.Cell(1, c + 1).Style.Font.FontColor = XLColor.White;
-        }
+        WriteHeader(ws2, headers2);
         row = 2;
         foreach (var t in tx)
         {
@@ -253,13 +241,7 @@ public sealed class ClosedXmlReportExportService : IReportExportService
         // Sumarno
         var wsS = wb.Worksheets.Add("Sumarno po materijalu");
         var hs = new[] { "Materijal", "Nijansa", "Ulaz", "Izlaz", "Ostatak", "Potrošeno (din)" };
-        for (int c = 0; c < hs.Length; c++)
-        {
-            wsS.Cell(1, c + 1).Value = hs[c];
-            wsS.Cell(1, c + 1).Style.Font.Bold = true;
-            wsS.Cell(1, c + 1).Style.Fill.BackgroundColor = XLColor.FromHtml("#1F3A60");
-            wsS.Cell(1, c + 1).Style.Font.FontColor = XLColor.White;
-        }
+        WriteHeader(wsS, hs);
         var keys = ulazi.Select(t => (t.Materijal, t.Nijansa))
             .Concat(izlazi.Select(t => (t.Materijal, t.Nijansa)))
             .Distinct();
@@ -288,13 +270,7 @@ public sealed class ClosedXmlReportExportService : IReportExportService
         var ws = wb.Worksheets.Add(name);
         var headers = new[] { "Datum", "Dobavljač", "Kategorija", "Materijal", "Nijansa",
                               "Količina", "Jedinica", "Ukupna cena", "Cena/jed", "Rok", "Napomena" };
-        for (int c = 0; c < headers.Length; c++)
-        {
-            ws.Cell(1, c + 1).Value = headers[c];
-            ws.Cell(1, c + 1).Style.Font.Bold = true;
-            ws.Cell(1, c + 1).Style.Fill.BackgroundColor = XLColor.FromHtml("#1F3A60");
-            ws.Cell(1, c + 1).Style.Font.FontColor = XLColor.White;
-        }
+        WriteHeader(ws, headers);
         int r = 2;
         foreach (var t in tx.OrderBy(x => x.Datum))
         {
@@ -310,6 +286,18 @@ public sealed class ClosedXmlReportExportService : IReportExportService
             ws.Cell(r, 10).Value = t.RokTrajanja;
             ws.Cell(r, 11).Value = t.Napomena;
             r++;
+        }
+    }
+
+    private static void WriteHeader(IXLWorksheet worksheet, IReadOnlyList<string> headers)
+    {
+        for (var column = 0; column < headers.Count; column++)
+        {
+            var cell = worksheet.Cell(1, column + 1);
+            cell.Value = headers[column];
+            cell.Style.Font.Bold = true;
+            cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#1F3A60");
+            cell.Style.Font.FontColor = XLColor.White;
         }
     }
 
