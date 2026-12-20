@@ -4,6 +4,9 @@ using System.Windows.Media;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.IO;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Microsoft.Win32;
 using System.Windows.Threading;
 using DentalInventory.Domain;
 using DentalInventory.Application.Abstractions;
@@ -20,17 +23,29 @@ public partial class MainWindow : Window
     private readonly IShadeCatalogService _shadeService;
     private string _materialSearchText = string.Empty;
     private readonly ThemeManager _themeManager;
+    private readonly IBackupService _backupService;
+    private readonly IUpdateService _updateService;
+    private readonly MainViewModel _viewModel;
+    private readonly string _settingsFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DentalInventory", "settings.json");
+    private string _lastBackupFolder = string.Empty;
+    private string _lastUpdateFolder = string.Empty;
 
     public MainWindow(
         MainViewModel vm,
         IMaterialCatalogService catalog,
         ISupplierService supplierService,
-        IShadeCatalogService shadeService)
+        IShadeCatalogService shadeService,
+        IBackupService backupService,
+        IUpdateService updateService)
     {
         InitializeComponent();
         _catalog = catalog;
         _supplierService = supplierService;
         _shadeService = shadeService;
+        _backupService = backupService;
+        _updateService = updateService;
+        _viewModel = vm;
+        LoadSettings();
         _themeManager = new ThemeManager(this, UpdateThemeToggleContent);
         DataContext = vm;
         vm.UpdateInstallationStarted += (_, _) => Dispatcher.BeginInvoke(new Action(Close));
@@ -52,9 +67,115 @@ public partial class MainWindow : Window
     }
 
 
-    private void ToggleTheme_Click(object sender, RoutedEventArgs e)
+    private void ToggleTheme_Click(object sender, RoutedEventArgs e) => _themeManager.Toggle();
+
+    private void Settings_Click(object sender, RoutedEventArgs e)
     {
-        _themeManager.Toggle();
+        var menu = new ContextMenu();
+        var theme = new MenuItem { Header = "🎨 Tema" };
+        var light = new MenuItem { Header = "Svetla tema", IsCheckable = true, IsChecked = !_themeManager.IsDarkTheme };
+        var dark = new MenuItem { Header = "Tamna tema", IsCheckable = true, IsChecked = _themeManager.IsDarkTheme };
+        light.Click += (_, _) => { if (_themeManager.IsDarkTheme) _themeManager.Toggle(); };
+        dark.Click += (_, _) => { if (!_themeManager.IsDarkTheme) _themeManager.Toggle(); };
+        theme.Items.Add(light);
+        theme.Items.Add(dark);
+        menu.Items.Add(theme);
+        menu.Items.Add(new Separator());
+        var backup = new MenuItem { Header = "💾 Napravi backup" };
+        backup.Click += async (_, _) => await CreateBackupFromMenuAsync();
+        menu.Items.Add(backup);
+        var update = new MenuItem { Header = "↻ Ažuriranje iz ZIP fajla" };
+        update.Click += async (_, _) => await InstallUpdateFromMenuAsync();
+        menu.Items.Add(update);
+        menu.PlacementTarget = SettingsSidebarButton;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
+        menu.IsOpen = true;
+    }
+
+    private async Task CreateBackupFromMenuAsync()
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Izaberite folder u koji će biti sačuvan backup",
+            InitialDirectory = Directory.Exists(_lastBackupFolder) ? _lastBackupFolder : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) != true) return;
+
+        _lastBackupFolder = dialog.FolderName;
+        SaveSettings();
+        _viewModel.StatusText = "Pravim rezervnu kopiju podataka...";
+        var folder = await _backupService.CreateBackupAsync(_lastBackupFolder);
+        if (folder == null)
+            _viewModel.StatusText = "Greška: Backup nije napravljen. Proverite dozvole za izabrani folder.";
+        else
+        {
+            _viewModel.StatusText = $"✓ Backup sačuvan: {folder}";
+            _viewModel.BackupInfo = $"Poslednji backup: {DateTime.Now:dd.MM.yyyy. HH:mm}";
+        }
+    }
+
+    private async Task InstallUpdateFromMenuAsync()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Izaberite ZIP fajl ažuriranja koji ste kopirali u folder",
+            Filter = "DentalInventory update (*.zip)|*.zip|Svi ZIP fajlovi (*.zip)|*.zip",
+            InitialDirectory = Directory.Exists(_lastUpdateFolder) ? _lastUpdateFolder : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) != true) return;
+
+        _lastUpdateFolder = Path.GetDirectoryName(dialog.FileName) ?? _lastUpdateFolder;
+        SaveSettings();
+        try
+        {
+            _viewModel.StatusText = "Proveravam ZIP paket ažuriranja...";
+            await using var stream = File.OpenRead(dialog.FileName);
+            var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
+            var package = new DownloadedUpdate(dialog.FileName, hash);
+            _viewModel.StatusText = "ZIP je proveren. Pokrećem instalaciju; program će se zatvoriti i ponovo pokrenuti...";
+            await _updateService.StartInstallerAsync(package, AppContext.BaseDirectory, Environment.ProcessId);
+            _viewModel.UpdateInstallationStarted?.Invoke(_viewModel, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            _viewModel.StatusText = $"Ažuriranje nije pokrenuto: {ex.Message}";
+            MessageBox.Show(this, _viewModel.StatusText, "Greška pri ažuriranju", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private sealed class SettingsData
+    {
+        public string LastBackupFolder { get; set; } = string.Empty;
+        public string LastUpdateFolder { get; set; } = string.Empty;
+    }
+
+    private void LoadSettings()
+    {
+        try
+        {
+            if (!File.Exists(_settingsFile)) return;
+            var settings = JsonSerializer.Deserialize<SettingsData>(File.ReadAllText(_settingsFile));
+            _lastBackupFolder = settings?.LastBackupFolder ?? string.Empty;
+            _lastUpdateFolder = settings?.LastUpdateFolder ?? string.Empty;
+        }
+        catch (Exception ex) { AppLogger.Log("Load settings", ex); }
+    }
+
+    private void SaveSettings()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_settingsFile)!);
+            File.WriteAllText(_settingsFile, JsonSerializer.Serialize(new SettingsData
+            {
+                LastBackupFolder = _lastBackupFolder,
+                LastUpdateFolder = _lastUpdateFolder
+            }, new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch (Exception ex) { AppLogger.Log("Save settings", ex); }
     }
 
     private void MainContentHost_Loaded(object sender, RoutedEventArgs e)
@@ -93,33 +214,12 @@ public partial class MainWindow : Window
 
     private void UpdateThemeToggleContent()
     {
-        if (ThemeToggleButton == null) return;
-        ThemeToggleButton.Content = _sidebarExpanded
-            ? (_themeManager.IsDarkTheme ? "☀ Svetla tema" : "🌙 Tamna tema")
-            : (_themeManager.IsDarkTheme ? "☀" : "🌙");
-        ThemeToggleButton.Width = _sidebarExpanded ? double.NaN : 48;
-        ThemeToggleButton.Margin = _sidebarExpanded ? new Thickness(6, 0, 6, 8) : new Thickness(0, 0, 0, 8);
-        ThemeToggleButton.HorizontalContentAlignment = _sidebarExpanded ? HorizontalAlignment.Left : HorizontalAlignment.Center;
-        ThemeToggleButton.ToolTip = _themeManager.IsDarkTheme ? "Prebaci na svetlu temu" : "Prebaci na tamnu temu";
-
-        if (UpdateSidebarButton != null)
-        {
-            if (_sidebarExpanded)
-                UpdateSidebarButton.SetBinding(System.Windows.Controls.ContentControl.ContentProperty,
-                    new System.Windows.Data.Binding("UpdateButtonText"));
-            else
-                UpdateSidebarButton.Content = "↻";
-            UpdateSidebarButton.Width = _sidebarExpanded ? double.NaN : 48;
-            UpdateSidebarButton.Margin = _sidebarExpanded ? new Thickness(6, 0, 6, 6) : new Thickness(0, 0, 0, 6);
-            UpdateSidebarButton.HorizontalContentAlignment = _sidebarExpanded ? HorizontalAlignment.Left : HorizontalAlignment.Center;
-        }
-        if (BackupSidebarButton != null)
-        {
-            BackupSidebarButton.Content = _sidebarExpanded ? "💾 Backup" : "💾";
-            BackupSidebarButton.Width = _sidebarExpanded ? double.NaN : 48;
-            BackupSidebarButton.Margin = _sidebarExpanded ? new Thickness(6, 0, 6, 8) : new Thickness(0, 0, 0, 8);
-            BackupSidebarButton.HorizontalContentAlignment = _sidebarExpanded ? HorizontalAlignment.Left : HorizontalAlignment.Center;
-        }
+        if (SettingsSidebarButton == null) return;
+        SettingsSidebarButton.Content = _sidebarExpanded ? "⚙ Podešavanja" : "⚙";
+        SettingsSidebarButton.Width = _sidebarExpanded ? double.NaN : 48;
+        SettingsSidebarButton.Margin = _sidebarExpanded ? new Thickness(6, 0, 6, 8) : new Thickness(0, 0, 0, 8);
+        SettingsSidebarButton.HorizontalContentAlignment = _sidebarExpanded ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        SettingsSidebarButton.ToolTip = "Tema, backup i ažuriranje";
         if (SidebarStatusText != null)
             SidebarStatusText.Visibility = _sidebarExpanded ? Visibility.Visible : Visibility.Collapsed;
         if (SidebarBackupInfo != null)
