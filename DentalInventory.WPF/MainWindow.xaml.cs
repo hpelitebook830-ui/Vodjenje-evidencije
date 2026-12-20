@@ -98,9 +98,28 @@ public partial class MainWindow : Window
             ? (_themeManager.IsDarkTheme ? "☀ Svetla tema" : "🌙 Tamna tema")
             : (_themeManager.IsDarkTheme ? "☀" : "🌙");
         ThemeToggleButton.Width = _sidebarExpanded ? double.NaN : 48;
-        ThemeToggleButton.Margin = _sidebarExpanded ? new Thickness(6, 0, 6, 12) : new Thickness(0, 0, 0, 8);
-        ThemeToggleButton.HorizontalContentAlignment = HorizontalAlignment.Center;
+        ThemeToggleButton.Margin = _sidebarExpanded ? new Thickness(6, 0, 6, 8) : new Thickness(0, 0, 0, 8);
+        ThemeToggleButton.HorizontalContentAlignment = _sidebarExpanded ? HorizontalAlignment.Left : HorizontalAlignment.Center;
         ThemeToggleButton.ToolTip = _themeManager.IsDarkTheme ? "Prebaci na svetlu temu" : "Prebaci na tamnu temu";
+
+        if (UpdateSidebarButton != null)
+        {
+            UpdateSidebarButton.Content = _sidebarExpanded ? "↻ Proveri ažuriranje" : "↻";
+            UpdateSidebarButton.Width = _sidebarExpanded ? double.NaN : 48;
+            UpdateSidebarButton.Margin = _sidebarExpanded ? new Thickness(6, 0, 6, 6) : new Thickness(0, 0, 0, 6);
+            UpdateSidebarButton.HorizontalContentAlignment = _sidebarExpanded ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        }
+        if (BackupSidebarButton != null)
+        {
+            BackupSidebarButton.Content = _sidebarExpanded ? "💾 Backup" : "💾";
+            BackupSidebarButton.Width = _sidebarExpanded ? double.NaN : 48;
+            BackupSidebarButton.Margin = _sidebarExpanded ? new Thickness(6, 0, 6, 8) : new Thickness(0, 0, 0, 8);
+            BackupSidebarButton.HorizontalContentAlignment = _sidebarExpanded ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        }
+        if (SidebarStatusText != null)
+            SidebarStatusText.Visibility = _sidebarExpanded ? Visibility.Visible : Visibility.Collapsed;
+        if (SidebarBackupInfo != null)
+            SidebarBackupInfo.Visibility = _sidebarExpanded ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static T? FindVisualChild<T>(DependencyObject parent, string name) where T : FrameworkElement
