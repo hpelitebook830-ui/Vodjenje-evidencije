@@ -20,6 +20,32 @@
         <SolidColorBrush x:Key="ThemeTextBrush" Color="#172D47"/>
         <SolidColorBrush x:Key="ThemeBorderBrush" Color="#DCE3EA"/>
 
+        <!-- Popup meniji koriste iste boje kao ostatak aktivne teme. -->
+        <Style TargetType="{x:Type ContextMenu}">
+            <Setter Property="Background" Value="{DynamicResource ThemeSurfaceBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="5"/>
+        </Style>
+        <Style TargetType="{x:Type MenuItem}">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="MinWidth" Value="190"/>
+            <Style.Triggers>
+                <Trigger Property="IsHighlighted" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource ThemeSidebarTileBrush}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.5"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
         <!-- Osnovne kontrole prate dinamičke boje teme, uključujući popup liste. -->
         <Style TargetType="{x:Type TextBlock}">
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
@@ -946,14 +972,16 @@
                         <DataGrid ItemsSource="{Binding Items}" AutoGenerateColumns="False" IsReadOnly="True"
                                   HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                                   AlternatingRowBackground="{DynamicResource ThemeTableAlternateBrush}" AlternationCount="2" RowBackground="{DynamicResource ThemeSurfaceBrush}" Background="{DynamicResource ThemeSurfaceBrush}" BorderThickness="0"
-                                  RowHeaderWidth="0" MinRowHeight="42">
+                                  RowHeaderWidth="0" MinRowHeight="42" MinWidth="0" ClipToBounds="True"
+                                  CanUserResizeColumns="False"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Grupa" Binding="{Binding Grupa}" Width="105"/>
-                                <DataGridTextColumn Header="Materijal" Binding="{Binding DisplayName}" Width="155"/>
-                                <DataGridTextColumn Header="Trenutno" Binding="{Binding TrenutnoStanje}" Width="82"/>
-                                <DataGridTextColumn Header="Min." Binding="{Binding MinimalnaKolicina}" Width="62"/>
-                                <DataGridTextColumn Header="Naručeno" Binding="{Binding VecNaruceno}" Width="78"/>
-                                <DataGridTemplateColumn Header="Status" Width="155">
+                                <DataGridTextColumn Header="Grupa" Binding="{Binding Grupa}" Width="1.05*" MinWidth="82"/>
+                                <DataGridTextColumn Header="Materijal" Binding="{Binding DisplayName}" Width="1.8*" MinWidth="125"/>
+                                <DataGridTextColumn Header="Trenutno" Binding="{Binding TrenutnoStanje}" Width="0.85*" MinWidth="68"/>
+                                <DataGridTextColumn Header="Min." Binding="{Binding MinimalnaKolicina}" Width="0.65*" MinWidth="48"/>
+                                <DataGridTextColumn Header="Naručeno" Binding="{Binding VecNaruceno}" Width="0.8*" MinWidth="62"/>
+                                <DataGridTemplateColumn Header="Status" Width="1.45*" MinWidth="112">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <Button Content="{Binding StatusText}"
@@ -983,7 +1011,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="Količina" Width="*">
+                                <DataGridTemplateColumn Header="Količina" Width="1.4*" MinWidth="125">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
@@ -1298,6 +1326,7 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <Grid Grid.Row="0">
@@ -1315,8 +1344,6 @@
                                 Margin="6,0,6,8" Padding="10,8" HorizontalContentAlignment="Left"
                                 Background="{DynamicResource ThemeSidebarTileBrush}" Foreground="{DynamicResource ThemeSidebarTextBrush}" BorderThickness="0"
                                 Cursor="Hand" ToolTip="Tema, backup i ažuriranje"/>
-                        <TextBlock x:Name="SidebarStatusText" Text="{Binding StatusText}" Foreground="{DynamicResource ThemeSidebarTextBrush}"
-                                   FontSize="11" FontWeight="SemiBold" TextWrapping="Wrap" Margin="8,2,8,4"/>
                         <TextBlock x:Name="SidebarBackupInfo" Text="{Binding BackupInfo}" Foreground="{DynamicResource ThemeSidebarTextBrush}"
                                    Opacity="0.78" FontSize="10" TextWrapping="Wrap" Margin="8,0,8,6"/>
                     </StackPanel>
@@ -1374,9 +1401,23 @@
                     Margin="2,12,2,0" FontSize="20" FontWeight="Bold"
                     Background="#276A9E" Foreground="White"
                     BorderBrush="#8DBCE0" BorderThickness="1" Cursor="Hand" ToolTip="Skupi bočni meni"/>
-            <ContentControl x:Name="MainContentHost" Grid.Column="2" Content="{Binding SelectedTab}" Margin="10,10,12,10" Loaded="MainContentHost_Loaded"/>
+            <ContentControl x:Name="MainContentHost" Grid.Column="2" Content="{Binding SelectedTab}" Margin="10,10,12,10"
+                            ClipToBounds="True" MinWidth="0" Loaded="MainContentHost_Loaded"/>
         </Grid>
 
-
+        <Border Grid.Row="1" Background="{DynamicResource ThemeFooterBrush}" Padding="12,7">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="FooterStatusText" Text="{Binding StatusText}" Foreground="White"
+                           FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{Binding BackupInfo}" Foreground="White"
+                           Opacity="0.82" FontSize="10" Margin="16,0,2,0"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            </Grid>
+        </Border>
     </Grid>
 </Window>
