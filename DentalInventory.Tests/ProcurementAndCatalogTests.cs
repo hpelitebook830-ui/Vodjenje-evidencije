@@ -1,4 +1,5 @@
 using DentalInventory.Domain;
+using Xunit;
 using DentalInventory.Infrastructure.Json;
 
 namespace DentalInventory.Tests;
@@ -43,7 +44,9 @@ public sealed class ProcurementAndCatalogTests
         using var storage = new TemporaryStorage();
         var paths = new AppPaths(storageDir: storage.Path);
         var service = new JsonMaterialCatalogService(paths);
-        var group = Assert.NotEmpty(await service.GetGroupsAsync()).First();
+        var groups = await service.GetGroupsAsync();
+        Assert.NotEmpty(groups);
+        var group = groups.First();
         var material = await service.AddMaterialAsync(new MaterialItem
         {
             Name = "Test deaktivacija",
