@@ -5,14 +5,16 @@ using System.Security.Cryptography;
 namespace DentalInventory.Updater;
 
 /// <summary>
-/// Pouzdan mehanizam za primenu već preuzetog ZIP ažuriranja.
-/// Preuzima se samo verifikovan paket; korisnički podaci se nikada ne menjaju.
+/// Primenjuje provereni ZIP paket. Čuva prethodnu verziju do eksplicitne
+/// potvrde uspešnog pokretanja aplikacije, tako da je moguć naknadni rollback.
 /// </summary>
 public sealed class UpdateInstaller
 {
+    private const string BackupFolderName = ".update-backup";
+    private const string ConfirmationFileName = ".update-confirmed";
     private static readonly HashSet<string> PreservedDirectories = new(StringComparer.OrdinalIgnoreCase)
     {
-        "data", "backup", "racuni", "logs", "update-backup"
+        "data", "backup", "racuni", "logs", BackupFolderName
     };
 
     public async Task ApplyPackageAsync(
@@ -36,30 +38,38 @@ public sealed class UpdateInstaller
         if (processId > 0)
             await WaitForProcessExitAsync(processId, cancellationToken);
 
+        var backup = GetBackupPath(target);
+        if (Directory.Exists(backup))
+            throw new InvalidOperationException("Prethodno ažuriranje još nije potvrđeno. Pokrenite aplikaciju ili vratite prethodnu verziju.");
+
         var workRoot = Path.Combine(Path.GetTempPath(), "DentalInventory.Update", Guid.NewGuid().ToString("N"));
         var stage = Path.Combine(workRoot, "stage");
-        var backup = Path.Combine(workRoot, "backup");
         Directory.CreateDirectory(stage);
         Directory.CreateDirectory(backup);
 
         try
         {
             ExtractSafely(packagePath, stage);
-            if (!File.Exists(Directory.GetFiles(stage, "DentalInventory.WPF.exe", SearchOption.AllDirectories).FirstOrDefault() ?? string.Empty))
+            if (!Directory.GetFiles(stage, "DentalInventory.WPF.exe", SearchOption.AllDirectories).Any())
                 throw new InvalidDataException("Paket ne sadrži DentalInventory.WPF.exe.");
 
-            CopyInstallFiles(target, backup, preserve: true);
+            CopyInstallFiles(target, backup);
             try
             {
                 ClearInstallFiles(target);
-                CopyInstallFiles(stage, target, preserve: false);
+                CopyInstallFiles(stage, target);
             }
             catch
             {
-                ClearInstallFiles(target);
-                CopyInstallFiles(backup, target, preserve: false);
+                RestoreBackup(target, backup);
                 throw;
             }
+        }
+        catch
+        {
+            if (Directory.Exists(backup) && !Directory.GetFiles(backup).Any() && !Directory.GetDirectories(backup).Any())
+                Directory.Delete(backup, recursive: true);
+            throw;
         }
         finally
         {
@@ -67,6 +77,31 @@ public sealed class UpdateInstaller
             catch (IOException) { /* Privremeni folder može ostati za ručno čišćenje. */ }
         }
     }
+
+    /// <summary>Poziva se tek kada se glavni prozor nove verzije uspešno prikaže.</summary>
+    public static void ConfirmUpdate(string installDirectory)
+    {
+        var target = Path.GetFullPath(installDirectory);
+        File.WriteAllText(Path.Combine(target, ConfirmationFileName), DateTime.UtcNow.ToString("O"));
+        var backup = GetBackupPath(target);
+        if (Directory.Exists(backup)) Directory.Delete(backup, recursive: true);
+    }
+
+    public static void Rollback(string installDirectory)
+    {
+        var target = Path.GetFullPath(installDirectory);
+        var backup = GetBackupPath(target);
+        if (!Directory.Exists(backup))
+            throw new DirectoryNotFoundException("Rezervna kopija prethodne verzije nije pronađena.");
+        RestoreBackup(target, backup);
+        File.Delete(Path.Combine(target, ConfirmationFileName));
+        Directory.Delete(backup, recursive: true);
+    }
+
+    public static string ConfirmationPath(string installDirectory) =>
+        Path.Combine(Path.GetFullPath(installDirectory), ConfirmationFileName);
+
+    private static string GetBackupPath(string target) => Path.Combine(target, BackupFolderName);
 
     private static async Task VerifyHashAsync(string path, string expected, CancellationToken ct)
     {
@@ -111,7 +146,7 @@ public sealed class UpdateInstaller
         }
     }
 
-    private static void CopyInstallFiles(string source, string destination, bool preserve)
+    private static void CopyInstallFiles(string source, string destination)
     {
         Directory.CreateDirectory(destination);
         foreach (var file in Directory.GetFiles(source))
@@ -124,7 +159,7 @@ public sealed class UpdateInstaller
         foreach (var directory in Directory.GetDirectories(source))
         {
             var name = Path.GetFileName(directory);
-            if (preserve && PreservedDirectories.Contains(name)) continue;
+            if (PreservedDirectories.Contains(name)) continue;
             CopyDirectory(directory, Path.Combine(destination, name));
         }
     }
@@ -142,6 +177,12 @@ public sealed class UpdateInstaller
             if (PreservedDirectories.Contains(Path.GetFileName(subdirectory))) continue;
             Directory.Delete(subdirectory, recursive: true);
         }
+    }
+
+    private static void RestoreBackup(string target, string backup)
+    {
+        ClearInstallFiles(target);
+        CopyInstallFiles(backup, target);
     }
 
     private static void CopyDirectory(string source, string destination)
