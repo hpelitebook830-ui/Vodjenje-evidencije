@@ -87,8 +87,8 @@ public sealed class UpdateInstaller
         var target = Path.GetFullPath(installDirectory);
         var backup = GetBackupPath(target);
         if (!Directory.Exists(backup)) return;
-        File.WriteAllText(Path.Combine(target, ConfirmationFileName), DateTime.UtcNow.ToString("O"));
         Directory.Delete(backup, recursive: true);
+        File.WriteAllText(Path.Combine(target, ConfirmationFileName), DateTime.UtcNow.ToString("O"));
     }
 
     public static void Rollback(string installDirectory)
