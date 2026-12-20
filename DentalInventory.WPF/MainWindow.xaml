@@ -597,7 +597,15 @@
                         </Grid>
                     </Border>
                     <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,12">
-                        <Button Content="Dodaj stavku" Command="{Binding DodajUKorpuCommand}" Background="#EF6C00" Foreground="White" Padding="14,8" FontWeight="Bold" BorderThickness="0" Margin="0,0,8,0"/>
+                        <Button Content="Dodaj stavku" Command="{Binding DodajUKorpuCommand}" Background="#EF6C00" Foreground="White" Padding="14,8" FontWeight="Bold" BorderThickness="0" Margin="0,0,8,0">
+                            <Button.Style><Style TargetType="Button"><Setter Property="Visibility" Value="Visible"/><Style.Triggers><DataTrigger Binding="{Binding IsEditingBasketItem}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></Button.Style>
+                        </Button>
+                        <Button Content="Sačuvaj izmenu" Command="{Binding SacuvajIzmenuStavkeCommand}" Background="#2E7D32" Foreground="White" Padding="14,8" FontWeight="Bold" BorderThickness="0" Margin="0,0,8,0">
+                            <Button.Style><Style TargetType="Button"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding IsEditingBasketItem}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></Button.Style>
+                        </Button>
+                        <Button Content="Otkaži izmenu" Command="{Binding OtkaziIzmenuStavkeCommand}" Background="#607D8B" Foreground="White" Padding="14,8" BorderThickness="0" Margin="0,0,8,0">
+                            <Button.Style><Style TargetType="Button"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding IsEditingBasketItem}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></Button.Style>
+                        </Button>
                         <Button Content="Kreiraj porudžbinu" Command="{Binding SacuvajKorpuCommand}" Background="#2E7D32" Foreground="White" Padding="14,8" FontWeight="Bold" BorderThickness="0" Margin="0,0,8,0"/>
                         <Button Content="Isprazni" Command="{Binding IsprazniKorpuCommand}" Background="#607D8B" Foreground="White" Padding="14,8" BorderThickness="0"/>
                         <TextBlock Text="{Binding StatusMessage}" Foreground="#546E7A" FontWeight="SemiBold" VerticalAlignment="Center" Margin="14,0,0,0" TextWrapping="Wrap"/>
@@ -634,6 +642,16 @@
                                                     </DataGridTextColumn>
                                                     <DataGridTextColumn Header="Cena po jedinici (din)" Binding="{Binding Draft.CenaPoJedinici}" Width="145" IsReadOnly="True"/>
                                                     <DataGridTextColumn Header="Rok" Binding="{Binding Draft.RokTrajanja}" Width="100"/>
+                                                    <DataGridTemplateColumn Header="Izmena" Width="76">
+                                                        <DataGridTemplateColumn.CellTemplate>
+                                                            <DataTemplate>
+                                                                <Button Content="✎" Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                        CommandParameter="{Binding}" Background="#E8F1FB" Foreground="#1565C0"
+                                                                        FontWeight="Bold" FontSize="15" BorderThickness="0" Padding="8,3"
+                                                                        Cursor="Hand" ToolTip="Izmeni podatke ove stavke"/>
+                                                            </DataTemplate>
+                                                        </DataGridTemplateColumn.CellTemplate>
+                                                    </DataGridTemplateColumn>
                                                     <DataGridTemplateColumn Header="Ukloni" Width="65">
                                                         <DataGridTemplateColumn.CellTemplate>
                                                             <DataTemplate>
