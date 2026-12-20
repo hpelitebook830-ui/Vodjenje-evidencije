@@ -64,6 +64,35 @@ public sealed class ProcurementAndCatalogTests
         Assert.Equal("Test deaktivacija", stored.Name);
     }
 
+    [Fact]
+    public async Task PriceMatrixDraft_PreservesSupplierSelectionAndPrice()
+    {
+        using var storage = new TemporaryStorage();
+        var paths = new AppPaths(storageDir: storage.Path);
+        var service = new JsonPriceMatrixService(paths);
+        var matrixId = Guid.NewGuid();
+        var supplier = new SupplierColumn { Name = "Test dobavljač", TaxNumber = "123456789" };
+        var row = new PriceMatrixRow { MaterialId = Guid.NewGuid(), PlannedQty = 3m };
+        row.Offers[supplier.Id] = new SupplierOfferCell
+        {
+            SupplierId = supplier.Id,
+            Price = 42.50m,
+            IsSelected = true
+        };
+
+        await service.SaveDraftAsync(matrixId, new[] { row }, new[] { supplier });
+        var restartedService = new JsonPriceMatrixService(paths);
+        var (rows, suppliers) = await restartedService.LoadDraftAsync(matrixId);
+
+        var loadedRow = Assert.Single(rows);
+        var loadedSupplier = Assert.Single(suppliers);
+        Assert.Equal(3m, loadedRow.PlannedQty);
+        Assert.Equal("Test dobavljač", loadedSupplier.Name);
+        Assert.Equal("123456789", loadedSupplier.TaxNumber);
+        Assert.True(loadedRow.Offers[loadedSupplier.Id].IsSelected);
+        Assert.Equal(42.50m, loadedRow.Offers[loadedSupplier.Id].Price);
+    }
+
     private sealed class TemporaryStorage : IDisposable
     {
         public string Path { get; } = System.IO.Path.Combine(
