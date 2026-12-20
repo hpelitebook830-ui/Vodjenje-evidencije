@@ -1,10 +1,8 @@
 using System.Windows;
 using System.Windows.Threading;
+using DentalInventory.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using DentalInventory.Application.Abstractions;
-using DentalInventory.Application.ViewModels;
-using DentalInventory.Infrastructure.Json;
 
 namespace DentalInventory.WPF;
 
@@ -28,21 +26,8 @@ public partial class App : System.Windows.Application
             _host = Host.CreateDefaultBuilder()
                 .ConfigureServices((_, services) =>
                 {
-                    // Jedno mesto za sastavljanje aplikacije i svih njenih zavisnosti.
-                    services.AddSingleton<AppPaths>();
-
-                    services.AddSingleton<IMaterialCatalogService, JsonMaterialCatalogService>();
-                    services.AddSingleton<IInventoryService, JsonInventoryService>();
-                    services.AddSingleton<IBackupService, JsonBackupService>();
-                    services.AddSingleton<IReceiptArchiveService, FileSystemReceiptArchiveService>();
-                    services.AddSingleton<ISupplierService, JsonSupplierService>();
-                    services.AddSingleton<IShadeCatalogService, JsonShadeCatalogService>();
-                    services.AddSingleton<IPriceMatrixService, JsonPriceMatrixService>();
-                    services.AddSingleton<IProcurementOrderService, JsonProcurementOrderService>();
-                    services.AddSingleton<IReportExportService, ClosedXmlReportExportService>();
-
-                    services.AddSingleton<MainViewModel>();
-                    services.AddSingleton<MainWindow>();
+                    services.AddDentalInventoryInfrastructure();
+                    services.AddDentalInventoryDesktop();
                 })
                 .Build();
 
@@ -89,8 +74,6 @@ public partial class App : System.Windows.Application
             "DentalInventory – greška",
             MessageBoxButton.OK,
             MessageBoxImage.Error);
-
-        // Ne nastavljamo rad u nepoznatom stanju; korisnik može bezbedno ponovo da pokrene aplikaciju.
         e.Handled = false;
     }
 
