@@ -57,6 +57,7 @@ public interface IPriceMatrixService
 public interface IBackupService
 {
     Task<string?> CreateBackupAsync(CancellationToken ct = default);
+    Task<string?> CreateBackupAsync(string destinationRoot, CancellationToken ct = default);
     Task<string?> GetLastBackupTimestampAsync(CancellationToken ct = default);
     string BackupFolder { get; }
 }
