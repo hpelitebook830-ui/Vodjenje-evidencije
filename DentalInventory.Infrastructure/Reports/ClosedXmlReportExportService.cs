@@ -57,7 +57,7 @@ public sealed class ClosedXmlReportExportService : IReportExportService
         row = 2;
         foreach (var t in tx)
         {
-            ws2.Cell(row, 1).Value = t.Datum;
+            ws2.Cell(row, 1).Value = FormatDateForDisplay(t.Datum);
             ws2.Cell(row, 2).Value = t.Tip == TransactionType.Ulaz ? "ulaz" : "izlaz";
             ws2.Cell(row, 3).Value = t.Dobavljac;
             ws2.Cell(row, 4).Value = t.Kategorija;
@@ -89,7 +89,7 @@ public sealed class ClosedXmlReportExportService : IReportExportService
         foreach (var t in tx)
         {
             sb.AppendLine(string.Join(";",
-                Escape(t.Datum), t.Tip == TransactionType.Ulaz ? "ulaz" : "izlaz",
+                Escape(FormatDateForDisplay(t.Datum)), t.Tip == TransactionType.Ulaz ? "ulaz" : "izlaz",
                 Escape(t.Dobavljac), Escape(t.Kategorija), Escape(t.Materijal), Escape(t.Nijansa),
                 t.Kolicina.ToString("0.##", CultureInfo.InvariantCulture),
                 Escape(t.Jedinica),
@@ -151,7 +151,7 @@ public sealed class ClosedXmlReportExportService : IReportExportService
         int r = 2;
         foreach (var t in tx.OrderBy(x => x.Datum))
         {
-            ws.Cell(r, 1).Value = t.Datum;
+            ws.Cell(r, 1).Value = FormatDateForDisplay(t.Datum);
             ws.Cell(r, 2).Value = t.Dobavljac;
             ws.Cell(r, 3).Value = t.Kategorija;
             ws.Cell(r, 4).Value = t.Materijal;
@@ -176,6 +176,21 @@ public sealed class ClosedXmlReportExportService : IReportExportService
             cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#1F3A60");
             cell.Style.Font.FontColor = XLColor.White;
         }
+    }
+
+    private static string FormatDateForDisplay(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+        var formats = new[] { "yyyy-MM-dd", "yyyy-MM-dd HH:mm", "yyyy-MM-ddTHH:mm:ss", "yyyy-MM-ddTHH:mm:ss.fffK" };
+        if (DateTime.TryParseExact(value.Trim(), formats, CultureInfo.InvariantCulture,
+                DateTimeStyles.AllowWhiteSpaces, out var date)
+            || DateTime.TryParse(value, CultureInfo.GetCultureInfo("sr-Latn-RS"),
+                DateTimeStyles.AllowWhiteSpaces, out date))
+        {
+            return date.ToString(value.Contains(':') ? "dd.MM.yyyy. HH:mm" : "dd.MM.yyyy.",
+                CultureInfo.GetCultureInfo("sr-Latn-RS"));
+        }
+        return value;
     }
 
     private static string Escape(string? s) =>
