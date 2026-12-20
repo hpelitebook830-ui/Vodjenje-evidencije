@@ -65,7 +65,7 @@ public partial class MainWindow : Window
     private void ToggleSidebar_Click(object sender, RoutedEventArgs e)
     {
         _sidebarExpanded = !_sidebarExpanded;
-        SidebarColumn.Width = _sidebarExpanded ? new GridLength(230) : new GridLength(74);
+        SidebarColumn.Width = _sidebarExpanded ? new GridLength(230) : new GridLength(66);
         SidebarToggleButton.Content = _sidebarExpanded ? "‹" : "›";
         SidebarToggleButton.ToolTip = _sidebarExpanded ? "Skupi bočni meni" : "Proširi bočni meni";
 
@@ -79,11 +79,13 @@ public partial class MainWindow : Window
 
             if (tile != null)
                 tile.Padding = _sidebarExpanded ? new Thickness(13, 14, 13, 14) : new Thickness(4, 10, 4, 10);
-            title.Width = _sidebarExpanded ? double.NaN : 48;
-            title.FontSize = _sidebarExpanded ? 13 : 21;
-            title.TextAlignment = _sidebarExpanded ? TextAlignment.Left : TextAlignment.Center;
-            title.HorizontalAlignment = _sidebarExpanded ? HorizontalAlignment.Stretch : HorizontalAlignment.Center;
-            title.TextWrapping = _sidebarExpanded ? TextWrapping.Wrap : TextWrapping.NoWrap;
+            title.Text = _sidebarExpanded ? (container.DataContext?.GetType().GetProperty("Title")?.GetValue(container.DataContext)?.ToString() ?? title.Text) : title.Text.Split(' ', 2)[0];
+            title.Width = double.NaN;
+            title.FontSize = _sidebarExpanded ? 13 : 25;
+            title.TextAlignment = TextAlignment.Center;
+            title.HorizontalAlignment = HorizontalAlignment.Center;
+            title.TextWrapping = TextWrapping.NoWrap;
+            title.TextTrimming = TextTrimming.None;
         }
 
         UpdateThemeToggleContent();
