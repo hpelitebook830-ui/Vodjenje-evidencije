@@ -441,7 +441,7 @@
                             
                             <Grid Grid.Row="0" Margin="0,0,0,5" Background="#E4EAF0">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="34"/>
+                                    <ColumnDefinition Width="24"/>
                                     <ColumnDefinition Width="130"/>
                                     <ColumnDefinition Width="200"/>
                                     <ColumnDefinition Width="80"/>
@@ -948,14 +948,12 @@
                                   AlternatingRowBackground="{DynamicResource ThemeTableAlternateBrush}" AlternationCount="2" RowBackground="{DynamicResource ThemeSurfaceBrush}" Background="{DynamicResource ThemeSurfaceBrush}" BorderThickness="0"
                                   RowHeaderWidth="0" MinRowHeight="42">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Grupa" Binding="{Binding Grupa}" Width="150"/>
-                                <DataGridTextColumn Header="Materijal" Binding="{Binding DisplayName}" Width="*"/>
-                                <DataGridTextColumn Header="Trenutno stanje" Binding="{Binding TrenutnoStanje}" Width="120"/>
-                                <DataGridTextColumn Header="Minimalna količina" Binding="{Binding MinimalnaKolicina}" Width="120"/>
-                                <DataGridTextColumn Header="Prosek/dan" Binding="{Binding ProsecnaDnevnaPotrosnja, StringFormat={}{0:0.##}}" Width="90"/>
-                                <DataGridTextColumn Header="Ciljna zaliha" Binding="{Binding CiljnaZaliha, StringFormat={}{0:0.##}}" Width="95"/>
-                                <DataGridTextColumn Header="Već naručeno" Binding="{Binding VecNaruceno}" Width="100"/>
-                                <DataGridTemplateColumn Header="Status · klikni za Matricu cena" Width="210">
+                                <DataGridTextColumn Header="Grupa" Binding="{Binding Grupa}" Width="105"/>
+                                <DataGridTextColumn Header="Materijal" Binding="{Binding DisplayName}" Width="155"/>
+                                <DataGridTextColumn Header="Trenutno" Binding="{Binding TrenutnoStanje}" Width="82"/>
+                                <DataGridTextColumn Header="Min." Binding="{Binding MinimalnaKolicina}" Width="62"/>
+                                <DataGridTextColumn Header="Naručeno" Binding="{Binding VecNaruceno}" Width="78"/>
+                                <DataGridTemplateColumn Header="Status" Width="155">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <Button Content="{Binding StatusText}"
@@ -985,14 +983,14 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="Preporučena količina" Width="205">
+                                <DataGridTemplateColumn Header="Količina" Width="170">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
                                                 <TextBlock Text="{Binding PredlogZaNabavku, StringFormat={}{0:0.##}}"
                                                            Width="62" VerticalAlignment="Center" FontWeight="SemiBold"
                                                            TextAlignment="Right" Margin="0,0,8,0"/>
-                                                <Button Content="Naruči ovu količinu"
+                                                <Button Content="Naruči"
                                                         Command="{Binding DataContext.NaruciPreporucenuKolicinuCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                         CommandParameter="{Binding}"
                                                         ToolTip="Dodaj materijal u Poređenje cena. Ako nema preporučene količine, količinu možeš uneti kasnije u Nabavci."
@@ -1003,7 +1001,7 @@
                                                         <Style TargetType="Button">
                                                             <Setter Property="Background" Value="#1B6CA8"/>
                                                             <Setter Property="Foreground" Value="White"/>
-                                                            <Setter Property="Content" Value="Naruči ovu količinu"/>
+                                                            <Setter Property="Content" Value="Naruči"/>
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding PredlogZaNabavku}" Value="0">
                                                                     <Setter Property="Content" Value="Dodaj u poređenje"/>
@@ -1305,7 +1303,7 @@
 
         <Grid Grid.Row="0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="SidebarColumn" Width="230"/>
+                <ColumnDefinition x:Name="SidebarColumn" Width="230" MinWidth="66"/>
                 <ColumnDefinition Width="34"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
@@ -1319,7 +1317,8 @@
                             Cursor="Hand" ToolTip="Uključi ili isključi tamnu temu"/>
                     <ListBox x:Name="SidebarNavigationList" ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}"
                              Background="Transparent" BorderThickness="0"
-                             ScrollViewer.VerticalScrollBarVisibility="Auto">
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">
                                 <Setter Property="Margin" Value="2,4"/>
@@ -1365,7 +1364,7 @@
                 </DockPanel>
             </Border>
             <Button x:Name="SidebarToggleButton" Grid.Column="1" Content="‹"
-                    Click="ToggleSidebar_Click" Width="28" Height="44"
+                    Click="ToggleSidebar_Click" Width="22" Height="40"
                     VerticalAlignment="Top" HorizontalAlignment="Center"
                     Margin="2,12,2,0" FontSize="20" FontWeight="Bold"
                     Background="{DynamicResource ThemeSidebarTileBrush}" Foreground="{DynamicResource ThemeSidebarTextBrush}"
