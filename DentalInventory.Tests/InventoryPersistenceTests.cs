@@ -57,7 +57,7 @@ public sealed class InventoryPersistenceTests
 
         var restartedService = new JsonInventoryService(paths);
         Assert.Equal(4m, await restartedService.GetStockOnHandAsync("Materijal A"));
-        Assert.Single((await restartedService.GetTransactionsAsync()).Where(t => t.Napomena == "TEST-PRIJEM"));
+        Assert.Single(await restartedService.GetTransactionsAsync(), t => t.Napomena == "TEST-PRIJEM");
     }
 
     private sealed class TemporaryStorage : IDisposable
