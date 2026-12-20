@@ -4,11 +4,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:DentalInventory.Application.ViewModels;assembly=DentalInventory.Application"
         xmlns:componentModel="clr-namespace:System.ComponentModel;assembly=WindowsBase"
+        xmlns:converters="clr-namespace:DentalInventory.WPF.Converters"
         Title="DentalInventory 5.3 – Stomatološka ordinacija"
         Height="860" Width="1440" MinHeight="700" MinWidth="1100"
         WindowStartupLocation="CenterScreen" WindowState="Maximized"
         Background="#F3F6FA">
     <Window.Resources>
+        <converters:DateDisplayConverter x:Key="DateDisplayConverter"/>
         <SolidColorBrush x:Key="HeaderBrush" Color="#1F3A60"/>
         <SolidColorBrush x:Key="PrimaryBrush" Color="#1B6CA8"/>
         <SolidColorBrush x:Key="SuccessBrush" Color="#2E7D32"/>
@@ -645,7 +647,7 @@
                                                         </DataGridTextColumn.EditingElementStyle>
                                                     </DataGridTextColumn>
                                                     <DataGridTextColumn Header="Cena po jedinici (din)" Binding="{Binding Draft.CenaPoJedinici}" Width="145" IsReadOnly="True"/>
-                                                    <DataGridTextColumn Header="Rok" Binding="{Binding Draft.RokTrajanja}" Width="100"/>
+                                                    <DataGridTextColumn Header="Rok" Binding="{Binding Draft.RokTrajanja, Converter={StaticResource DateDisplayConverter}}" Width="100"/>
                                                     <DataGridTemplateColumn Header="Izmena" Width="76">
                                                         <DataGridTemplateColumn.CellTemplate>
                                                             <DataTemplate>
@@ -734,7 +736,7 @@
 
                     <DataGrid Grid.Row="3" ItemsSource="{Binding Transakcije}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" GridLinesVisibility="Horizontal" AlternatingRowBackground="#F9F9F9">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Datum" Binding="{Binding Datum}" Width="130"/>
+                            <DataGridTextColumn Header="Datum" Binding="{Binding Datum, Converter={StaticResource DateDisplayConverter}}" Width="130"/>
                             <DataGridTextColumn Header="Tip" Binding="{Binding Tip}" Width="60"/>
                             <DataGridTextColumn Header="Dobavljač" Binding="{Binding Dobavljac}" Width="140"/>
                             <DataGridTextColumn Header="Materijal" Binding="{Binding Materijal}" Width="180"/>
@@ -742,7 +744,7 @@
                             <DataGridTextColumn Header="Količina" Binding="{Binding Kolicina}" Width="70"/>
                             <DataGridTextColumn Header="Jedinica" Binding="{Binding Jedinica}" Width="60"/>
                             <DataGridTextColumn Header="Cena (din)" Binding="{Binding Cena}" Width="90"/>
-                            <DataGridTextColumn Header="Rok" Binding="{Binding RokTrajanja}" Width="90"/>
+                            <DataGridTextColumn Header="Rok" Binding="{Binding RokTrajanja, Converter={StaticResource DateDisplayConverter}}" Width="90"/>
                             <DataGridTemplateColumn Header="Akcija" Width="100">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
