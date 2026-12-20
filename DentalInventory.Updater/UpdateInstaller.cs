@@ -51,7 +51,7 @@ public sealed class UpdateInstaller
         try
         {
             ExtractSafely(packagePath, stage);
-            if (!Directory.GetFiles(stage, "DentalInventory.WPF.exe", SearchOption.AllDirectories).Any())
+            if (!File.Exists(Path.Combine(stage, "DentalInventory.WPF.exe")))
                 throw new InvalidDataException("Paket ne sadrži DentalInventory.WPF.exe.");
 
             CopyInstallFiles(target, backup);
