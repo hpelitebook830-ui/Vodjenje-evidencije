@@ -11,7 +11,9 @@ public sealed class JsonBackupService : IBackupService
     public JsonBackupService(AppPaths paths) => _paths = paths;
     public string BackupFolder => _paths.BackupDir;
 
-    public Task<string?> CreateBackupAsync(CancellationToken ct = default)
+    public Task<string?> CreateBackupAsync(CancellationToken ct = default) => CreateBackupAsync(_paths.BackupDir, ct);
+
+    public Task<string?> CreateBackupAsync(string destinationRoot, CancellationToken ct = default)
     {
         try
         {
@@ -24,8 +26,10 @@ public sealed class JsonBackupService : IBackupService
 
             if (files.Length == 0) return Task.FromResult<string?>(null);
 
+            var backupRoot = Path.GetFullPath(destinationRoot);
+            Directory.CreateDirectory(backupRoot);
             var stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
-            var folder = Path.Combine(_paths.BackupDir, stamp);
+            var folder = Path.Combine(backupRoot, stamp);
             Directory.CreateDirectory(folder);
 
             foreach (var f in files)
@@ -52,14 +56,14 @@ public sealed class JsonBackupService : IBackupService
             }
 
             // rotacija — obriši sve preko 30
-            var svi = Directory.GetDirectories(_paths.BackupDir)
+            var svi = Directory.GetDirectories(backupRoot)
                 .Select(Path.GetFileName)
                 .Where(x => x != null)
                 .OrderBy(x => x)
                 .ToList();
             foreach (var stari in svi.Take(Math.Max(0, svi.Count - MaxBackups)))
             {
-                try { Directory.Delete(Path.Combine(_paths.BackupDir, stari!), true); }
+                try { Directory.Delete(Path.Combine(backupRoot, stari!), true); }
                 catch (IOException) { }
             }
 
