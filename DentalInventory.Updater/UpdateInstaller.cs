@@ -46,6 +46,7 @@ public sealed class UpdateInstaller
         var stage = Path.Combine(workRoot, "stage");
         Directory.CreateDirectory(stage);
         Directory.CreateDirectory(backup);
+        var backupCompleted = false;
 
         try
         {
@@ -54,6 +55,7 @@ public sealed class UpdateInstaller
                 throw new InvalidDataException("Paket ne sadrži DentalInventory.WPF.exe.");
 
             CopyInstallFiles(target, backup);
+            backupCompleted = true;
             try
             {
                 ClearInstallFiles(target);
@@ -62,12 +64,13 @@ public sealed class UpdateInstaller
             catch
             {
                 RestoreBackup(target, backup);
+                Directory.Delete(backup, recursive: true);
                 throw;
             }
         }
         catch
         {
-            if (Directory.Exists(backup) && !Directory.GetFiles(backup).Any() && !Directory.GetDirectories(backup).Any())
+            if (!backupCompleted && Directory.Exists(backup))
                 Directory.Delete(backup, recursive: true);
             throw;
         }
@@ -82,9 +85,10 @@ public sealed class UpdateInstaller
     public static void ConfirmUpdate(string installDirectory)
     {
         var target = Path.GetFullPath(installDirectory);
-        File.WriteAllText(Path.Combine(target, ConfirmationFileName), DateTime.UtcNow.ToString("O"));
         var backup = GetBackupPath(target);
-        if (Directory.Exists(backup)) Directory.Delete(backup, recursive: true);
+        if (!Directory.Exists(backup)) return;
+        File.WriteAllText(Path.Combine(target, ConfirmationFileName), DateTime.UtcNow.ToString("O"));
+        Directory.Delete(backup, recursive: true);
     }
 
     public static void Rollback(string installDirectory)
