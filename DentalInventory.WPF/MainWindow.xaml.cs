@@ -24,7 +24,6 @@ public partial class MainWindow : Window
     private void ToggleTheme_Click(object sender, RoutedEventArgs e)
     {
         _themeManager.Toggle();
-        UpdateThemeToggleContent();
     }
 
     private void MainContentHost_Loaded(object sender, RoutedEventArgs e)
