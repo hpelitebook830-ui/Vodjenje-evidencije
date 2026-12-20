@@ -866,7 +866,7 @@
                                                         <TextBlock Text="{Binding Tip}" Foreground="#1B6CA8" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                                         <StackPanel Grid.Column="1">
                                                             <TextBlock Text="{Binding Opis}" Foreground="#26384A" FontSize="12" TextWrapping="Wrap"/>
-                                                            <TextBlock Text="{Binding Datum}" Foreground="#8492A0" FontSize="10" Margin="0,2,0,0"/>
+                                                            <TextBlock Text="{Binding Datum, Converter={StaticResource DateDisplayConverter}}" Foreground="#8492A0" FontSize="10" Margin="0,2,0,0"/>
                                                         </StackPanel>
                                                         <TextBlock Grid.Column="2" Text="{Binding Kolicina}" Foreground="#26384A" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0"/>
                                                     </Grid>
