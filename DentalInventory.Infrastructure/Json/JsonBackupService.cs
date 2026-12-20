@@ -58,7 +58,7 @@ public sealed class JsonBackupService : IBackupService
             // rotacija — obriši sve preko 30
             var svi = Directory.GetDirectories(backupRoot)
                 .Select(Path.GetFileName)
-                .Where(x => x != null)
+                .Where(x => x != null && x.Length == 15 && x[8] == '_' && DateTime.TryParseExact(x, "yyyyMMdd_HHmmss", null, System.Globalization.DateTimeStyles.None, out _))
                 .OrderBy(x => x)
                 .ToList();
             foreach (var stari in svi.Take(Math.Max(0, svi.Count - MaxBackups)))
