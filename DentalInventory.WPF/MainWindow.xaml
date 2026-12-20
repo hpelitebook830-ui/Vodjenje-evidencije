@@ -938,7 +938,7 @@
                             </Border>
                         </Button>
                         <Border Style="{StaticResource DashboardCardPurple}">
-                            <Grid><Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="Poslednji prijem" Grid.Row="0" Style="{StaticResource DashboardLabel}" TextWrapping="Wrap" VerticalAlignment="Top"/><TextBlock Text="{Binding PoslednjaNarudzbina}" Grid.Row="1" FontSize="18" FontWeight="Bold" Foreground="#1F3A60" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis"/></Grid>
+                            <Grid><Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="Poslednji prijem" Grid.Row="0" Style="{StaticResource DashboardLabel}" TextWrapping="Wrap" VerticalAlignment="Top"/><TextBlock Text="{Binding PoslednjaNarudzbina, Converter={StaticResource DateDisplayConverter}}" Grid.Row="1" FontSize="18" FontWeight="Bold" Foreground="#1F3A60" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis"/></Grid>
                         </Border>
                     </UniformGrid>
 
