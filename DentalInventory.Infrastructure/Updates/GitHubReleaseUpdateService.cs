@@ -20,7 +20,7 @@ public sealed class GitHubReleaseUpdateService : IUpdateService
     {
         using var response = await Http.GetAsync(ReleaseApi, ct);
         if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
-            return null;
+            throw new InvalidOperationException("Još nema objavljenog izdanja na GitHub-u. Provera ažuriranja biće dostupna nakon prve zvanične objave.");
         response.EnsureSuccessStatusCode();
 
         await using var stream = await response.Content.ReadAsStreamAsync(ct);
