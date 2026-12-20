@@ -3,4 +3,5 @@
   <Project Path="DentalInventory.Domain/DentalInventory.Domain.csproj" />
   <Project Path="DentalInventory.Infrastructure/DentalInventory.Infrastructure.csproj" />
   <Project Path="DentalInventory.WPF/DentalInventory.WPF.csproj" />
+  <Project Path="DentalInventory.Tests/DentalInventory.Tests.csproj" />
 </Solution>
