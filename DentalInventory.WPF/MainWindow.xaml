@@ -992,10 +992,10 @@
                                                 <TextBlock Text="{Binding PredlogZaNabavku, StringFormat={}{0:0.##}}"
                                                            Width="62" VerticalAlignment="Center" FontWeight="SemiBold"
                                                            TextAlignment="Right" Margin="0,0,8,0"/>
-                                                <Button Content="Naruči ovu količinu"
+                                                <Button Content="Dodaj u poređenje"
                                                         Command="{Binding DataContext.NaruciPreporucenuKolicinuCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                         CommandParameter="{Binding}"
-                                                        ToolTip="Dodaj materijal i preporučenu količinu u Matricu cene"
+                                                        ToolTip="Dodaj materijal u Poređenje cena. Ako nema preporučene količine, količinu možeš uneti kasnije u Nabavci."
                                                         Padding="8,5" FontSize="10" FontWeight="SemiBold"
                                                         Background="#1B6CA8" Foreground="White" BorderThickness="0"
                                                         Cursor="Hand">
@@ -1003,10 +1003,14 @@
                                                         <Style TargetType="Button">
                                                             <Setter Property="Background" Value="#1B6CA8"/>
                                                             <Setter Property="Foreground" Value="White"/>
+                                                            <Setter Property="Content" Value="Dodaj u poređenje"/>
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding PredlogZaNabavku}" Value="0">
-                                                                    <Setter Property="IsEnabled" Value="False"/>
-                                                                    <Setter Property="Opacity" Value="0.45"/>
+                                                                    <Setter Property="Content" Value="Dodaj u poređenje"/>
+                                                                    <Setter Property="Background" Value="#607D8B"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding PredlogZaNabavku}" Value="1">
+                                                                    <Setter Property="Content" Value="Naruči ovu količinu"/>
                                                                 </DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
