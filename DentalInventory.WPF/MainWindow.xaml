@@ -283,13 +283,14 @@
             <Setter Property="MinWidth" Value="0"/>
             <Setter Property="Padding" Value="12"/>
             <Setter Property="Margin" Value="4,0,4,0"/>
-            <Setter Property="Tag" Value="GlassSurface"/>
+            <Setter Property="Tag" Value="GlassBlue"/>
+            <Setter Property="Effect"><Setter.Value><DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.18"/></Setter.Value></Setter>
         </Style>
-        <Style x:Key="DashboardCardBlue" TargetType="Border" BasedOn="{StaticResource DashboardCard}"><Setter Property="Background" Value="#EAF3FC"/></Style>
-        <Style x:Key="DashboardCardGreen" TargetType="Border" BasedOn="{StaticResource DashboardCard}"><Setter Property="Background" Value="#EAF5EE"/></Style>
-        <Style x:Key="DashboardCardRed" TargetType="Border" BasedOn="{StaticResource DashboardCard}"><Setter Property="Background" Value="#FCEEEE"/></Style>
-        <Style x:Key="DashboardCardOrange" TargetType="Border" BasedOn="{StaticResource DashboardCard}"><Setter Property="Background" Value="#FFF3E5"/></Style>
-        <Style x:Key="DashboardCardPurple" TargetType="Border" BasedOn="{StaticResource DashboardCard}"><Setter Property="Background" Value="#F2EDFA"/></Style>
+        <Style x:Key="DashboardCardBlue" TargetType="Border" BasedOn="{StaticResource DashboardCard}"><Setter Property="Background" Value="#EAF3FC"/><Setter Property="Tag" Value="GlassBlue"/></Style>
+        <Style x:Key="DashboardCardGreen" TargetType="Border" BasedOn="{StaticResource DashboardCard}"><Setter Property="Background" Value="#EAF5EE"/><Setter Property="Tag" Value="GlassGreen"/></Style>
+        <Style x:Key="DashboardCardRed" TargetType="Border" BasedOn="{StaticResource DashboardCard}"><Setter Property="Background" Value="#FCEEEE"/><Setter Property="Tag" Value="GlassRed"/></Style>
+        <Style x:Key="DashboardCardOrange" TargetType="Border" BasedOn="{StaticResource DashboardCard}"><Setter Property="Background" Value="#FFF3E5"/><Setter Property="Tag" Value="GlassOrange"/></Style>
+        <Style x:Key="DashboardCardPurple" TargetType="Border" BasedOn="{StaticResource DashboardCard}"><Setter Property="Background" Value="#F2EDFA"/><Setter Property="Tag" Value="GlassPurple"/></Style>
 
         <Style x:Key="DashboardCardButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
