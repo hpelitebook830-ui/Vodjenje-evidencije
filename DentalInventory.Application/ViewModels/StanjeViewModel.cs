@@ -142,14 +142,20 @@ public partial class StanjeViewModel : TabViewModelBase
     [RelayCommand]
     private async Task NaruciPreporucenuKolicinu(StockItemVm? item)
     {
-        if (item == null || item.PredlogZaNabavku <= 0) return;
+        if (item == null) return;
 
-        DodajUNarudzbinuRequested?.Invoke(
-            item.MaterialId,
-            item.Materijal,
-            item.Nijansa,
-            item.PredlogZaNabavku,
-            item.Jedinica);
+        // Sačekaj da se stavka zaista upiše u Poređenje cena pre završetka komande.
+        // Kada nema predložene količine, dodajemo materijal sa količinom 0
+        // kako bi korisnik mogao naknadno da unese količinu u Nabavci.
+        if (DodajUNarudzbinuRequested is not null)
+        {
+            await DodajUNarudzbinuRequested.Invoke(
+                item.MaterialId,
+                item.Materijal,
+                item.Nijansa,
+                Math.Max(0m, item.PredlogZaNabavku),
+                item.Jedinica);
+        }
     }
 
     private async Task LoadDataAsync()
