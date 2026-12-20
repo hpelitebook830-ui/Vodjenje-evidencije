@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Threading;
 using DentalInventory.Infrastructure;
@@ -34,6 +35,7 @@ public partial class App : System.Windows.Application
             await _host.StartAsync();
             var mainWindow = _host.Services.GetRequiredService<MainWindow>();
             MainWindow = mainWindow;
+            mainWindow.ContentRendered += (_, _) => ConfirmPendingUpdate();
             mainWindow.Show();
         }
         catch (Exception ex)
@@ -62,6 +64,33 @@ public partial class App : System.Windows.Application
         {
             _host?.Dispose();
             base.OnExit(e);
+        }
+    }
+
+
+    private static void ConfirmPendingUpdate()
+    {
+        var updaterPath = Path.Combine(AppContext.BaseDirectory, "DentalInventory.Updater.exe");
+        if (!File.Exists(updaterPath)) return;
+
+        try
+        {
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = updaterPath,
+                WorkingDirectory = AppContext.BaseDirectory,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden
+            };
+            startInfo.ArgumentList.Add("--confirm");
+            startInfo.ArgumentList.Add("--target");
+            startInfo.ArgumentList.Add(AppContext.BaseDirectory);
+            Process.Start(startInfo);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Update confirmation", ex);
         }
     }
 
