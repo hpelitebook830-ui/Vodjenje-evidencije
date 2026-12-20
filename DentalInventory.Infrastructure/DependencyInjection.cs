@@ -23,6 +23,7 @@ public static class DependencyInjection
         services.AddSingleton<IPriceMatrixService, JsonPriceMatrixService>();
         services.AddSingleton<IProcurementOrderService, JsonProcurementOrderService>();
         services.AddSingleton<IReportExportService, ClosedXmlReportExportService>();
+        services.AddSingleton<IUpdateService, GitHubReleaseUpdateService>();
 
         return services;
     }
