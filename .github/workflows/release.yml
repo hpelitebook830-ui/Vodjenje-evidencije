@@ -42,7 +42,7 @@ jobs:
           $archive = "DentalInventory-$env:GITHUB_REF_NAME-win-x64.zip"
           Compress-Archive -Path ./publish/* -DestinationPath $archive -Force
           $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $archive" | Set-Content -Path "$archive.sha256" -Encoding ascii
+          "$hash  $archive" | Set-Content -Path "${archive}.sha256" -Encoding ascii
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
