@@ -16,7 +16,7 @@ public sealed class UpdaterTests
         await File.WriteAllTextAsync(Path.Combine(install, "DentalInventory.WPF.exe"), "old");
         await File.WriteAllTextAsync(Path.Combine(install, "data", "katalog.json"), "user-data");
 
-        var package = CreatePackage(temp.Path, ("DentalInventory.WPF.exe", "new"), ("DentalInventory.dll", "new-library"));
+        var package = CreatePackage(temp.Path, ("DentalInventory.WPF.exe", "new"), ("DentalInventory.dll", "new-library"), ("data/katalog.json", "package-data"));
         var hash = await ComputeSha256Async(package);
 
         await new UpdateInstaller().ApplyPackageAsync(package, install, hash);
@@ -34,13 +34,16 @@ public sealed class UpdaterTests
         var install = Directory.CreateDirectory(Path.Combine(temp.Path, "app")).FullName;
         var appFile = Path.Combine(install, "DentalInventory.WPF.exe");
         await File.WriteAllTextAsync(appFile, "old");
-        var package = CreatePackage(temp.Path, ("DentalInventory.WPF.exe", "new"));
+        var updaterFile = Path.Combine(install, "DentalInventory.Updater.exe");
+        await File.WriteAllTextAsync(updaterFile, "old-updater");
+        var package = CreatePackage(temp.Path, ("DentalInventory.WPF.exe", "new"), ("DentalInventory.Updater.exe", "new-updater"));
         var hash = await ComputeSha256Async(package);
 
         await new UpdateInstaller().ApplyPackageAsync(package, install, hash);
         UpdateInstaller.Rollback(install);
 
         Assert.Equal("old", await File.ReadAllTextAsync(appFile));
+        Assert.Equal("old-updater", await File.ReadAllTextAsync(updaterFile));
         Assert.False(Directory.Exists(Path.Combine(install, ".update-backup")));
     }
 
