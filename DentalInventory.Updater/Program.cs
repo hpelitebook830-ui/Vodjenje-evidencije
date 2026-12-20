@@ -80,7 +80,7 @@ internal static class Program
             WindowStyle = ProcessWindowStyle.Hidden
         };
         foreach (var argument in args) startInfo.ArgumentList.Add(argument);
-        Process.Start(startInfo) ?? throw new InvalidOperationException("Ne mogu da pokrenem privremenu kopiju programa za ažuriranje.");
+        _ = Process.Start(startInfo) ?? throw new InvalidOperationException("Ne mogu da pokrenem privremenu kopiju programa za ažuriranje.");
         return true;
     }
 
