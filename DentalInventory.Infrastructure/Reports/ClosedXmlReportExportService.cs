@@ -5,7 +5,7 @@ using DentalInventory.Application.Abstractions;
 using DentalInventory.Infrastructure.Json;
 using DentalInventory.Domain;
 
-DentalInventory.Infrastructure.Reports;
+namespace DentalInventory.Infrastructure.Reports;
 
 public sealed class ClosedXmlReportExportService : IReportExportService
 {
