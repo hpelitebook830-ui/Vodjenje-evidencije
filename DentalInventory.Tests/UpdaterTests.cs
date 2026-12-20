@@ -17,7 +17,7 @@ public sealed class UpdaterTests
         await File.WriteAllTextAsync(Path.Combine(install, "data", "katalog.json"), "user-data");
 
         var package = CreatePackage(temp.Path, ("DentalInventory.WPF.exe", "new"), ("DentalInventory.dll", "new-library"));
-        var hash = Convert.ToHexString(await SHA256.HashDataAsync(File.OpenRead(package)));
+        var hash = await ComputeSha256Async(package);
 
         await new UpdateInstaller().ApplyPackageAsync(package, install, hash);
 
@@ -35,8 +35,7 @@ public sealed class UpdaterTests
         var appFile = Path.Combine(install, "DentalInventory.WPF.exe");
         await File.WriteAllTextAsync(appFile, "old");
         var package = CreatePackage(temp.Path, ("DentalInventory.WPF.exe", "new"));
-        await using var stream = File.OpenRead(package);
-        var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
+        var hash = await ComputeSha256Async(package);
 
         await new UpdateInstaller().ApplyPackageAsync(package, install, hash);
         UpdateInstaller.Rollback(install);
@@ -98,6 +97,12 @@ public sealed class UpdaterTests
 
         Assert.Equal("old", await File.ReadAllTextAsync(appFile));
         Assert.False(File.Exists(Path.Combine(temp.Path, "outside.txt")));
+    }
+
+    private static async Task<string> ComputeSha256Async(string path)
+    {
+        await using var stream = File.OpenRead(path);
+        return Convert.ToHexString(await SHA256.HashDataAsync(stream));
     }
 
     private static string CreatePackage(string root, params (string Name, string Content)[] files)
