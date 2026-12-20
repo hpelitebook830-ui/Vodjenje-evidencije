@@ -104,7 +104,11 @@ public partial class MainWindow : Window
 
         if (UpdateSidebarButton != null)
         {
-            UpdateSidebarButton.Content = _sidebarExpanded ? "↻ Proveri ažuriranje" : "↻";
+            if (_sidebarExpanded)
+                UpdateSidebarButton.SetBinding(System.Windows.Controls.ContentControl.ContentProperty,
+                    new System.Windows.Data.Binding("UpdateButtonText"));
+            else
+                UpdateSidebarButton.Content = "↻";
             UpdateSidebarButton.Width = _sidebarExpanded ? double.NaN : 48;
             UpdateSidebarButton.Margin = _sidebarExpanded ? new Thickness(6, 0, 6, 6) : new Thickness(0, 0, 0, 6);
             UpdateSidebarButton.HorizontalContentAlignment = _sidebarExpanded ? HorizontalAlignment.Left : HorizontalAlignment.Center;
