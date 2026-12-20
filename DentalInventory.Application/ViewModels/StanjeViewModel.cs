@@ -75,7 +75,7 @@ public partial class StanjeViewModel : TabViewModelBase
     [ObservableProperty] private bool _prikaziSamoNedovoljne;
 
     // NOVO: događaj za dodavanje u korpu
-    public event Action<Guid, string, string, decimal, string>? DodajUNarudzbinuRequested;
+    public event Func<Guid, string, string, decimal, string, Task>? DodajUNarudzbinuRequested;
 
     public StanjeViewModel(IInventoryService inventory, IMaterialCatalogService catalog, IProcurementOrderService orders)
     {
@@ -130,21 +130,17 @@ public partial class StanjeViewModel : TabViewModelBase
     }
 
     [RelayCommand]
-    private void DodajUNarudzbinu(StockItemVm item)
+    private async Task DodajUNarudzbinu(StockItemVm? item)
     {
         if (item == null) return;
 
         // Klik na status u tabeli dodaje baš taj materijal u prvi slobodan red Matrice cena.
-        DodajUNarudzbinuRequested?.Invoke(
-            item.MaterialId,
-            item.Materijal,
-            item.Nijansa,
-            item.PredlogZaNabavku,
-            item.Jedinica);
+        if (DodajUNarudzbinuRequested != null)
+            await DodajUNarudzbinuRequested.Invoke(item.MaterialId, item.Materijal, item.Nijansa, item.PredlogZaNabavku, item.Jedinica);
     }
 
     [RelayCommand]
-    private void NaruciPreporucenuKolicinu(StockItemVm? item)
+    private async Task NaruciPreporucenuKolicinu(StockItemVm? item)
     {
         if (item == null || item.PredlogZaNabavku <= 0) return;
 

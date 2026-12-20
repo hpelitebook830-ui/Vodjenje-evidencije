@@ -189,6 +189,7 @@ public partial class MatricaCenaViewModel : TabViewModelBase
     private readonly Guid _matrixId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private bool _isLoading;
     private bool _batchSelection;
+    private Task _initializationTask = Task.CompletedTask;
 
     public ObservableCollection<MaterialGroup> Groups { get; } = new();
     public ObservableCollection<MaterialItem> AllMaterials { get; } = new();
@@ -214,7 +215,7 @@ public partial class MatricaCenaViewModel : TabViewModelBase
         _shadeService = shadeService;
         _priceMatrixService = priceMatrixService;
         _orders = orders;
-        _ = InitAsync();
+        _initializationTask = InitAsync();
     }
 
     public override async Task RefreshAsync()
@@ -564,6 +565,8 @@ public partial class MatricaCenaViewModel : TabViewModelBase
 
     public async Task DodajStavkuIzUpozorenjaAsync(Guid materialId, string materialName, string shade, decimal kolicina, string jedinica)
     {
+        // Sačekaj inicijalno učitavanje kataloga i nacrta matrice pre dodavanja stavke.
+        await _initializationTask;
         var mat = AllMaterials.FirstOrDefault(m => m.Id == materialId && m.IsActive)
             ?? AllMaterials.FirstOrDefault(m => m.Name == materialName && m.IsActive);
         if (mat == null)

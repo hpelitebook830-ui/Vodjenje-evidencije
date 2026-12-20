@@ -65,11 +65,11 @@ public partial class MainViewModel : ObservableObject
             SelectedTab = nabavka;
         };
 
-        stanjeVm.DodajUNarudzbinuRequested += async (materialId, materialName, shade, kolicina, jedinica) =>
+        stanjeVm.DodajUNarudzbinuRequested += (materialId, materialName, shade, kolicina, jedinica) =>
         {
             // Dodajemo stavku u matricu, ali ostajemo na Pregledu stanja
             // kako bi korisnik mogao da izabere više materijala zaredom.
-            await matricaVm.DodajStavkuIzUpozorenjaAsync(materialId, materialName, shade, kolicina, jedinica);
+            return matricaVm.DodajStavkuIzUpozorenjaAsync(materialId, materialName, shade, kolicina, jedinica);
         };
 
         PripremiNabavkuCommand = new AsyncRelayCommand(async () =>
