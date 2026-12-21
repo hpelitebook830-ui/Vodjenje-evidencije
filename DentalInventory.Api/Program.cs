@@ -4,12 +4,22 @@ using System.Text.Json;
 using System.Security.Cryptography;
 using System.Text;
 
+if (OperatingSystem.IsWindows() && args is ["--preview"] or ["--preview-check"])
+{
+    if (args[0] == "--preview-check") await LocalStore.Check();
+    else await Demo.Run(false, LocalStore.Home, LocalStore.Source);
+    return;
+}
 if (args is ["--demo"] or ["--demo-check"])
 {
+    if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
     await Demo.Run(args[0] == "--demo-check");
     return;
 }
 var connection = Environment.GetEnvironmentVariable("INVENTORY_DB") ?? throw new InvalidOperationException("Set INVENTORY_DB to a dedicated PostgreSQL database.");
+var target = new Npgsql.NpgsqlConnectionStringBuilder(connection);
+if (target.Port == 5433 || target.Host is not ("localhost" or "127.0.0.1") || target.Database != (args is ["--self-test"] ? "inventory_test" : "dentalinventory"))
+    throw new InvalidOperationException("Potreban je zaseban lokalni DentalInventory server.");
 var builder = WebApplication.CreateBuilder(args: Array.Empty<string>());
 builder.Services.AddDbContext<Inventory>(o => o.UseNpgsql(connection));
 var app = builder.Build();
@@ -50,7 +60,7 @@ app.Use(async (context, next) =>
     }
     await next();
 });
-app.MapGet("/orders", (Inventory db) => db.Lines.AsNoTracking().OrderBy(l => l.Number).ToListAsync());
+app.MapGet("/orders", (Inventory db) => db.Lines.AsNoTracking().OrderBy(l => l.Number).ThenBy(l => l.OrderId).ThenBy(l => l.Position).ThenBy(l => l.Id).ToListAsync());
 app.MapGet("/movements", (Inventory db) => db.Movements.AsNoTracking().ToListAsync());
 app.MapPost("/receipts", async (Receipt input, Inventory db) =>
 {
@@ -80,6 +90,7 @@ class SourceFile
 }
 class OrderRow
 {
+    public int Position { get; set; }
     public Guid Id { get; set; }
     public Guid OrderId { get; set; }
     public Guid MaterialId { get; set; }
@@ -160,12 +171,19 @@ static class Operations
                 {
                     var raw = item.GetProperty("lines")[i++];
                     if (raw.GetProperty("id").GetGuid() == Guid.Empty || raw.GetProperty("orderedQty").GetDecimal() != line.OrderedQty || raw.GetProperty("receivedQty").GetDecimal() != line.ReceivedQty) throw new InvalidDataException(file);
-                    db.Lines.Add(new OrderRow { Id = line.Id, OrderId = order.Id, MaterialId = line.MaterialId, Number = order.OrderNumber, Supplier = order.SupplierName, Material = line.MaterialName, Shade = line.Shade, Unit = line.Unit, Ordered = line.OrderedQty, Received = line.ReceivedQty, Price = line.UnitPrice });
+                    db.Lines.Add(new OrderRow { Position = i, Id = line.Id, OrderId = order.Id, MaterialId = line.MaterialId, Number = order.OrderNumber, Supplier = order.SupplierName, Material = line.MaterialName, Shade = line.Shade, Unit = line.Unit, Ordered = line.OrderedQty, Received = line.ReceivedQty, Price = line.UnitPrice });
                 }
             }
         }
         await db.SaveChangesAsync();
+        var expectedLines = db.Lines.Local.OrderBy(x => x.Id).ToArray();
+        var expectedMoves = db.Movements.Local.OrderBy(x => x.Id).ToArray();
         db.ChangeTracker.Clear();
+        var readLines = (await db.Lines.AsNoTracking().ToListAsync()).OrderBy(x => x.Id).ToArray();
+        var readMoves = (await db.Movements.AsNoTracking().ToListAsync()).OrderBy(x => x.Id).ToArray();
+        if (archive.Count != await db.Archive.CountAsync() ||
+            !expectedLines.Select(x => (x.Id,x.Material,x.Shade,x.Ordered,x.Received,x.Price,x.Position)).SequenceEqual(readLines.Select(x => (x.Id,x.Material,x.Shade,x.Ordered,x.Received,x.Price,x.Position))) ||
+            !expectedMoves.Select(x => (x.Id,x.Material,x.Shade,x.Delta,x.Value)).SequenceEqual(readMoves.Select(x => (x.Id,x.Material,x.Shade,x.Delta,x.Value)))) throw new InvalidDataException("Neuspešna provera prenosa.");
         foreach (var copy in await db.Archive.AsNoTracking().ToListAsync())
             {
             var source = await File.ReadAllBytesAsync(Path.Combine(directory, copy.Id));
@@ -204,23 +222,28 @@ static class Checks
     }
 }
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 static class Demo
 {
-    public static async Task Run(bool checkOnly)
+    public static async Task Run(bool checkOnly, string? home = null, string? source = null, int pass = 0)
     {
         var bin = new[] { "18", "17", "16" }.Select(v => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PostgreSQL", v, "bin"))
             .Append(@"D:\PostgreSQL\bin")
             .FirstOrDefault(p => new[] { "initdb.exe", "pg_ctl.exe", "postgres.exe" }
                 .All(tool => File.Exists(Path.Combine(p, tool))))
             ?? throw new InvalidOperationException(@"Nedostaju PostgreSQL alati (initdb.exe, pg_ctl.exe, postgres.exe). Proverite Program Files\PostgreSQL ili D:\PostgreSQL\bin.");
-        var root = Directory.CreateTempSubdirectory("DentalInventory-Demo-").FullName;
+        var persistent = home != null;
+        var root = home ?? Directory.CreateTempSubdirectory("DentalInventory-Demo-").FullName;
+        Directory.CreateDirectory(root);
+        using var lease = persistent ? File.Open(Path.Combine(root, "session.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None) : null;
         var cluster = Path.Combine(root, "cluster");
         var key = Path.Combine(root, "key.txt");
-        var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var existing = Directory.Exists(cluster);
+        var password = persistent ? LocalStore.Password(root, existing) : Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
         listener.Start();
-        var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+        var port = persistent ? 5434 : ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
         listener.Stop();
         if (port == 5433) throw new InvalidOperationException("Port 5433 je rezervisan za DentalEMR. Ponovo pokrenite DEMO.");
         async Task RunTool(string name, params string[] parameters)
@@ -234,21 +257,53 @@ static class Demo
         var running = false;
         try
         {
+            var user = persistent ? "dentalinventory_user" : "demo_user";
+            if (!existing)
+            {
             await File.WriteAllTextAsync(key, password);
-            await RunTool("initdb", "-D", cluster, "-U", "demo_user", "-A", "scram-sha-256", "--pwfile", key, "--encoding=UTF8", "--locale=C");
+            await RunTool("initdb", "-D", cluster, "-U", user, "-A", "scram-sha-256", "--pwfile", key, "--encoding=UTF8", "--locale=C");
             File.Delete(key);
+            }
             await RunTool("pg_ctl", "-D", cluster, "-l", Path.Combine(root, "postgres.log"), "-o", $"-p {port} -h 127.0.0.1", "-w", "start");
             running = true;
             var order = new PurchaseOrder { OrderNumber = "DEMO-01", SupplierName = "Probni dobavljač", Lines = {
                 new PurchaseOrderLine { MaterialName = "Rukavice M", OrderedQty = 10, Unit = "kutija", UnitPrice = 600 },
                 new PurchaseOrderLine { MaterialName = "Kompozit", Shade = "A2", OrderedQty = 5, UnitPrice = 2500 } } };
+            if (!persistent)
+            {
             await File.WriteAllTextAsync(Path.Combine(root, "narudzbine.json"), JsonSerializer.Serialize(new[] { order }, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
             await File.WriteAllTextAsync(Path.Combine(root, "stomatoloske_nabavke.json"), "[]");
-            var cs = $"Host=127.0.0.1;Port={port};Database=postgres;Username=demo_user;Password={password};Pooling=false";
+            }
+            var cs = $"Host=127.0.0.1;Port={port};Database=postgres;Username={user};Password={password};Pooling=false";
+            if (persistent)
+            {
+                await using var admin = new Npgsql.NpgsqlConnection(cs);
+                await admin.OpenAsync();
+                await using var probe = new Npgsql.NpgsqlCommand("SELECT 1 FROM pg_database WHERE datname='dentalinventory'", admin);
+                if (await probe.ExecuteScalarAsync() == null)
+                {
+                    if (File.Exists(Path.Combine(root, "import.ok"))) throw new InvalidDataException("Nedostaje baza.");
+                    await using var create = new Npgsql.NpgsqlCommand("CREATE DATABASE dentalinventory", admin);
+                    await create.ExecuteNonQueryAsync();
+                }
+                cs = new Npgsql.NpgsqlConnectionStringBuilder(cs) { Database = "dentalinventory" }.ConnectionString;
+            }
             await using (var db = new Inventory(new DbContextOptionsBuilder<Inventory>().UseNpgsql(cs).Options))
             {
                 await db.Database.EnsureCreatedAsync();
-                await Operations.Import(db, root);
+                if (!persistent) await Operations.Import(db, root);
+                else
+                {
+                    var marker = Path.Combine(root, "import.ok");
+                    if (!await db.Archive.AnyAsync())
+                    {
+                        if (File.Exists(marker)) throw new InvalidDataException("Prazna baza nakon prenosa.");
+                        var snapshot = LocalStore.Snapshot(source!, root);
+                        await Operations.Import(db, snapshot);
+                    }
+                    if (!File.Exists(marker)) File.WriteAllText(marker, DateTime.UtcNow.ToString("O"));
+                    Console.WriteLine($"Stavke: {await db.Lines.CountAsync()}, promene: {await db.Movements.CountAsync()}, JSON: {await db.Archive.CountAsync()}");
+                }
             }
             var server = WebApplication.CreateBuilder(Array.Empty<string>());
             server.Services.AddDbContext<Inventory>(o => o.UseNpgsql(cs));
@@ -262,7 +317,14 @@ static class Demo
                 if ((await http.GetAsync("orders")).StatusCode != System.Net.HttpStatusCode.Unauthorized) throw new Exception("Authorization");
                 http.DefaultRequestHeaders.Authorization = new("Bearer", token);
                 var lines = await http.GetFromJsonAsync<OrderRow[]>("orders");
-                if (lines?.Length != 2) throw new Exception("Demo import");
+                if (pass > 0)
+                {
+                    if (lines?.Length != 2 || lines[0].Material != "Рукавице" || lines[1].Material != "Četkice" || lines[0].Supplier != "Đorđe" || lines[0].Received != (pass == 1 ? 0 : 6)) throw new Exception("Restart mismatch");
+                    if (pass == 1) (await http.PostAsJsonAsync("receipts", new Receipt(Guid.NewGuid(), lines[0].OrderId, lines[0].Id, 6, 0))).EnsureSuccessStatusCode();
+                    else if ((await http.GetFromJsonAsync<Movement[]>("movements"))?.Single().Delta != 6) throw new Exception("Lost receipt");
+                    return;
+                }
+                if (!persistent && lines?.Length != 2) throw new Exception("Demo import");
                 if (checkOnly)
                 {
                     var request = new Receipt(Guid.NewGuid(), order.Id, order.Lines[0].Id, 6, 0);
@@ -283,7 +345,83 @@ static class Demo
         {
             if (File.Exists(key)) File.Delete(key);
             if (running) await RunTool("pg_ctl", "-D", cluster, "-m", "fast", "-w", "stop");
-            if (!File.Exists(Path.Combine(cluster, "postmaster.pid"))) Directory.Delete(root, true);
+            if (!persistent && !File.Exists(Path.Combine(cluster, "postmaster.pid"))) Directory.Delete(root, true);
         }
+    }
+}
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
+static class LocalStore
+{
+    public static string Profile => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    public static string Home => Path.Combine(Profile, "DentalInventory6-Preview");
+    public static string Source => Path.Combine(Profile, "DentalInventory");
+
+    public static string Password(string root, bool existing)
+    {
+        var file = Path.Combine(root, "local.key");
+        const string name = "DentalInventory6-Preview-v1";
+        if (existing && (!CngKey.Exists(name) || !File.Exists(file)))
+            throw new InvalidOperationException("Nedostaje ključ postojeće baze. Otvorite originalni Windows nalog.");
+        using var key = CngKey.Exists(name) ? CngKey.Open(name) : CngKey.Create(CngAlgorithm.Rsa, name);
+        using var rsa = new RSACng(key);
+        if (File.Exists(file)) return Convert.ToHexString(rsa.Decrypt(File.ReadAllBytes(file), RSAEncryptionPadding.OaepSHA256));
+        var bytes = RandomNumberGenerator.GetBytes(32);
+        File.WriteAllBytes(file, rsa.Encrypt(bytes, RSAEncryptionPadding.OaepSHA256));
+        return Convert.ToHexString(bytes);
+    }
+
+    public static string Snapshot(string source, string home)
+    {
+        var data = Path.Combine(source, "data");
+        if (!Directory.Exists(data) || !Directory.EnumerateFiles(data, "*.json").Any())
+            throw new InvalidDataException("Nema podataka 5.3 u " + data);
+        var destination = Path.Combine(home, "backup", Guid.NewGuid().ToString("N"));
+        string[] ListFiles() => new[] { data, Path.Combine(source, "racuni") }
+            .Where(Directory.Exists).SelectMany(folder => Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+            .Order(StringComparer.Ordinal).ToArray();
+        var files = ListFiles();
+        var hashes = new Dictionary<string,string>();
+        static string Hash(string path)
+        {
+            using var stream = File.OpenRead(path);
+            return Convert.ToHexString(SHA256.HashData(stream));
+        }
+        foreach (var file in files)
+        {
+            if (file.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) throw new IOException("Proverite privremeni fajl " + file);
+            var relative = Path.GetRelativePath(source, file);
+            var copy = Path.Combine(destination, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            File.Copy(file, copy);
+            hashes.Add(relative, Hash(copy));
+        }
+        if (!files.SequenceEqual(ListFiles()) || hashes.Any(x => Hash(Path.Combine(source, x.Key)) != x.Value))
+            throw new IOException("Podaci su promenjeni tokom kopiranja. Zatvorite 5.3 i pokušajte ponovo.");
+        File.WriteAllText(Path.Combine(destination, "manifest.json"), JsonSerializer.Serialize(hashes));
+        Console.WriteLine($"Proverena kopija ({files.Length} fajlova): {destination}");
+        return Path.Combine(destination, "data");
+    }
+
+    public static async Task Check()
+    {
+        var test = Directory.CreateTempSubdirectory("InventoryRestart-").FullName;
+        var source = Path.Combine(test, "source");
+        var home = Path.Combine(test, "target");
+        var data = Directory.CreateDirectory(Path.Combine(source, "data")).FullName;
+        Directory.CreateDirectory(Path.Combine(source, "racuni"));
+        File.WriteAllText(Path.Combine(source, "racuni", "račun.txt"), "Ж");
+        var order = new PurchaseOrder { OrderNumber = "Проба", SupplierName = "Đorđe", Lines = {
+            new PurchaseOrderLine { MaterialName = "Рукавице", OrderedQty = 10 },
+            new PurchaseOrderLine { MaterialName = "Četkice", OrderedQty = 4 } } };
+        File.WriteAllText(Path.Combine(data, "narudzbine.json"), JsonSerializer.Serialize(new[] { order }, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        File.WriteAllText(Path.Combine(data, "stomatoloske_nabavke.json"), "[]");
+        foreach (var file in new[] { "katalog", "kategorije", "dobavljaci", "nijanse" }) File.WriteAllText(Path.Combine(data, file + ".json"), "[]");
+        File.WriteAllText(Path.Combine(data, "cene_matrica.json"), "{}");
+        await Demo.Run(false, home, source, 1);
+        await Demo.Run(false, home, source, 2);
+        var backup = Directory.GetDirectories(Path.Combine(home, "backup")).Single();
+        if (File.ReadAllText(Path.Combine(backup, "racuni", "račun.txt")) != "Ж" || File.ReadAllText(Path.Combine(data, "stomatoloske_nabavke.json")) != "[]") throw new Exception("Backup");
+        Console.WriteLine("Persistent restart and backup verified.");
+        Directory.Delete(test, true);
     }
 }
