@@ -4,6 +4,11 @@ using System.Text.Json;
 using System.Security.Cryptography;
 using System.Text;
 
+if (args is ["--demo"] or ["--demo-check"])
+{
+    await Demo.Run(args[0] == "--demo-check");
+    return;
+}
 var connection = Environment.GetEnvironmentVariable("INVENTORY_DB") ?? throw new InvalidOperationException("Set INVENTORY_DB to a dedicated PostgreSQL database.");
 var builder = WebApplication.CreateBuilder(args: Array.Empty<string>());
 builder.Services.AddDbContext<Inventory>(o => o.UseNpgsql(connection));
@@ -29,6 +34,13 @@ using (var scope = app.Services.CreateScope())
 }
 var token = Environment.GetEnvironmentVariable("INVENTORY_TOKEN");
 if (string.IsNullOrWhiteSpace(token) || token.Length < 32) throw new InvalidOperationException("Set INVENTORY_TOKEN (32+ random characters).");
+Routes.Configure(app, token);
+app.Run("http://127.0.0.1:5179");
+
+static class Routes
+{
+public static void Configure(WebApplication app, string token)
+{
 app.Use(async (context, next) =>
 {
     if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(context.Request.Headers.Authorization.ToString()), Encoding.UTF8.GetBytes("Bearer " + token)))
@@ -45,7 +57,8 @@ app.MapPost("/receipts", async (Receipt input, Inventory db) =>
     var result = await Operations.Receive(db, input);
     return Results.Json(new { result }, statusCode: result switch { "invalid" => 400, "conflict" => 409, _ => 200 });
 });
-app.Run("http://127.0.0.1:5179");
+}
+}
 
 record Receipt(Guid RequestId, Guid OrderId, Guid LineId, decimal Quantity, decimal ExpectedReceived);
 class Inventory(DbContextOptions<Inventory> options) : DbContext(options)
@@ -188,5 +201,85 @@ static class Checks
             Console.WriteLine("Import, retry, stale state, overdelivery, rollback and completion passed.");
         }
         finally { dir.Delete(true); }
+    }
+}
+
+static class Demo
+{
+    public static async Task Run(bool checkOnly)
+    {
+        var bin = new[] { "18", "17", "16" }.Select(v => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PostgreSQL", v, "bin"))
+            .FirstOrDefault(p => File.Exists(Path.Combine(p, "initdb.exe"))) ?? throw new InvalidOperationException("Potreban je PostgreSQL 18, 17 ili 16 u Program Files.");
+        var root = Directory.CreateTempSubdirectory("DentalInventory-Demo-").FullName;
+        var cluster = Path.Combine(root, "cluster");
+        var key = Path.Combine(root, "key.txt");
+        var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop();
+        async Task RunTool(string name, params string[] parameters)
+        {
+            var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(bin, name + ".exe")) { UseShellExecute = false, WorkingDirectory = root };
+            foreach (var p in parameters) start.ArgumentList.Add(p);
+            using var process = System.Diagnostics.Process.Start(start)!;
+            await process.WaitForExitAsync();
+            if (process.ExitCode != 0) throw new InvalidOperationException(name + " nije uspeo.");
+        }
+        var running = false;
+        try
+        {
+            await File.WriteAllTextAsync(key, password);
+            await RunTool("initdb", "-D", cluster, "-U", "demo_user", "-A", "scram-sha-256", "--pwfile", key, "--encoding=UTF8", "--locale=C");
+            File.Delete(key);
+            await RunTool("pg_ctl", "-D", cluster, "-l", Path.Combine(root, "postgres.log"), "-o", $"-p {port} -h 127.0.0.1", "-w", "start");
+            running = true;
+            var order = new PurchaseOrder { OrderNumber = "DEMO-01", SupplierName = "Probni dobavljač", Lines = {
+                new PurchaseOrderLine { MaterialName = "Rukavice M", OrderedQty = 10, Unit = "kutija", UnitPrice = 600 },
+                new PurchaseOrderLine { MaterialName = "Kompozit", Shade = "A2", OrderedQty = 5, UnitPrice = 2500 } } };
+            await File.WriteAllTextAsync(Path.Combine(root, "narudzbine.json"), JsonSerializer.Serialize(new[] { order }, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+            await File.WriteAllTextAsync(Path.Combine(root, "stomatoloske_nabavke.json"), "[]");
+            var cs = $"Host=127.0.0.1;Port={port};Database=postgres;Username=demo_user;Password={password};Pooling=false";
+            await using (var db = new Inventory(new DbContextOptionsBuilder<Inventory>().UseNpgsql(cs).Options))
+            {
+                await db.Database.EnsureCreatedAsync();
+                await Operations.Import(db, root);
+            }
+            var server = WebApplication.CreateBuilder(Array.Empty<string>());
+            server.Services.AddDbContext<Inventory>(o => o.UseNpgsql(cs));
+            await using var host = server.Build();
+            Routes.Configure(host, token);
+            host.Urls.Add("http://127.0.0.1:5179");
+            await host.StartAsync();
+            try
+            {
+                using var http = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:5179/") };
+                if ((await http.GetAsync("orders")).StatusCode != System.Net.HttpStatusCode.Unauthorized) throw new Exception("Authorization");
+                http.DefaultRequestHeaders.Authorization = new("Bearer", token);
+                var lines = await http.GetFromJsonAsync<OrderRow[]>("orders");
+                if (lines?.Length != 2) throw new Exception("Demo import");
+                if (checkOnly)
+                {
+                    var request = new Receipt(Guid.NewGuid(), order.Id, order.Lines[0].Id, 6, 0);
+                    (await http.PostAsJsonAsync("receipts", request)).EnsureSuccessStatusCode();
+                    (await http.PostAsJsonAsync("receipts", request)).EnsureSuccessStatusCode();
+                    if ((await http.GetFromJsonAsync<Movement[]>("movements"))?.Single().Delta != 6) throw new Exception("Duplicate receipt");
+                    Console.WriteLine("Demo HTTP check passed.");
+                    return;
+                }
+                var ui = new System.Diagnostics.ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "desktop", "DentalInventory.WPF.exe"), "--server-receipts") { UseShellExecute = false };
+                ui.Environment["INVENTORY_TOKEN"] = token;
+                using var window = System.Diagnostics.Process.Start(ui)!;
+                await window.WaitForExitAsync();
+            }
+            finally { await host.StopAsync(); }
+        }
+        finally
+        {
+            if (File.Exists(key)) File.Delete(key);
+            if (running) await RunTool("pg_ctl", "-D", cluster, "-m", "fast", "-w", "stop");
+            if (!File.Exists(Path.Combine(cluster, "postmaster.pid"))) Directory.Delete(root, true);
+        }
     }
 }
