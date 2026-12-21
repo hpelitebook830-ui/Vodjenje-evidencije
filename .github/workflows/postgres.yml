@@ -51,6 +51,17 @@ jobs:
           if (!(Test-Path demo/server/desktop/DentalInventory.WPF.exe)) { throw 'Missing client' }
           ./demo/server/DentalInventory.Api.exe --demo-check
           if ($LASTEXITCODE -ne 0) { throw 'Demo check failed' }
+          ./demo/server/DentalInventory.Api.exe --preview-check
+          if ($LASTEXITCODE -ne 0) { throw 'Persistent preview check failed' }
+          @'
+          @echo off
+          cd /d "%~dp0server" || exit /b 1
+          echo Probna kopija 5.3 - prijemi se cuvaju odvojeno. Nema sinhronizacije.
+          echo Zatvorite DentalInventory 5.3 pre prvog prenosa. Ne zatvarajte ovaj prozor tokom rada.
+          pause
+          .\DentalInventory.Api.exe --preview
+          if errorlevel 1 pause
+          '@ | Set-Content -Encoding ascii demo/POKRENI-TRAJNU-PROBU.cmd
           @'
           @echo off
           cd /d "%~dp0server"
@@ -60,6 +71,6 @@ jobs:
           '@ | Set-Content -Encoding ascii demo/POKRENI-DEMO.cmd
       - uses: actions/upload-artifact@v4
         with:
-          name: DentalInventory-6-DEMO-win-x64
+          name: DentalInventory-6-PREVIEW-win-x64
           path: demo/
           if-no-files-found: error
