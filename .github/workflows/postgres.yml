@@ -33,3 +33,33 @@ jobs:
         with:
           name: DentalInventory-API-win-x64
           path: publish-api/
+  demo:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish demo server
+        run: dotnet publish DentalInventory.Api -c Release -r win-x64 --self-contained true -o demo/server
+      - name: Publish isolated WPF client
+        run: dotnet publish DentalInventory.WPF -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o demo/server/desktop
+      - name: Smoke test isolated Windows cluster and receipt API
+        shell: pwsh
+        run: |
+          if (!(Test-Path demo/server/desktop/DentalInventory.WPF.exe)) { throw 'Missing client' }
+          ./demo/server/DentalInventory.Api.exe --demo-check
+          if ($LASTEXITCODE -ne 0) { throw 'Demo check failed' }
+          @'
+          @echo off
+          cd /d "%~dp0server"
+          echo DentalInventory - probni prijem. Ostavite ovaj prozor otvoren dok radite.
+          DentalInventory.Api.exe --demo
+          if errorlevel 1 pause
+          '@ | Set-Content -Encoding ascii demo/POKRENI-DEMO.cmd
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DentalInventory-6-DEMO-win-x64
+          path: demo/
+          if-no-files-found: error
