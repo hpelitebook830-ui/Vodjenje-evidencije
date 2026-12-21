@@ -44,7 +44,9 @@ using (var scope = app.Services.CreateScope())
 }
 var token = Environment.GetEnvironmentVariable("INVENTORY_TOKEN");
 if (string.IsNullOrWhiteSpace(token) || token.Length < 32) throw new InvalidOperationException("Set INVENTORY_TOKEN (32+ random characters).");
+using (var scope = app.Services.CreateScope()) await Catalog.Initialize(scope.ServiceProvider.GetRequiredService<Inventory>());
 Routes.Configure(app, token);
+Catalog.Map(app);
 app.Run("http://127.0.0.1:5179");
 
 static class Routes
@@ -329,6 +331,7 @@ static class Demo
                     if (!await db.Archive.AnyAsync(x => x.Id == Operations.OrdersFile)) Console.WriteLine("Nema fajla narudzbina iz 5.3. Tabela prijema je prazna.");
                     if (pass == 3 && (await db.Archive.CountAsync() != 5 || await db.Movements.AnyAsync())) throw new Exception("Unexpected preview archive");
                     if (!File.Exists(marker)) File.WriteAllText(marker, DateTime.UtcNow.ToString("O"));
+                    await Catalog.Initialize(db);
                     Console.WriteLine($"Stavke: {await db.Lines.CountAsync()}, promene: {await db.Movements.CountAsync()}, JSON: {await db.Archive.CountAsync()}");
                 }
             }
@@ -336,6 +339,7 @@ static class Demo
             server.Services.AddDbContext<Inventory>(o => o.UseNpgsql(cs));
             await using var host = server.Build();
             Routes.Configure(host, token);
+            if (persistent) Catalog.Map(host);
             host.Urls.Add("http://127.0.0.1:5179");
             await host.StartAsync();
             try
@@ -344,6 +348,7 @@ static class Demo
                 if ((await http.GetAsync("orders")).StatusCode != System.Net.HttpStatusCode.Unauthorized) throw new Exception("Authorization");
                 http.DefaultRequestHeaders.Authorization = new("Bearer", token);
                 var lines = await http.GetFromJsonAsync<OrderRow[]>("orders");
+                if (pass > 0) await Catalog.Check(http, pass);
                 if (pass == 3)
                 {
                     if (lines?.Length != 0) throw new Exception("Unexpected orders");
@@ -368,6 +373,7 @@ static class Demo
                     return;
                 }
                 var ui = new System.Diagnostics.ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "desktop", "DentalInventory.WPF.exe"), "--server-receipts") { UseShellExecute = false };
+                ui.Environment["INVENTORY_CATALOG"] = persistent ? "1" : "0";
                 ui.Environment["INVENTORY_TOKEN"] = token;
                 using var window = System.Diagnostics.Process.Start(ui)!;
                 await window.WaitForExitAsync();
@@ -469,5 +475,110 @@ static class LocalStore
         if (File.ReadAllText(Path.Combine(backup, "racuni", "račun.txt")) != "Ж" || File.ReadAllText(Path.Combine(data, "stomatoloske_nabavke.json")) != "[]") throw new Exception("Backup");
         Console.WriteLine("Persistent restart and backup verified.");
         Directory.Delete(test, true);
+    }
+}
+
+// The imported archive is immutable. A revision protects the four linked lists
+// from stale writes while the preview uses one local editor at a time.
+sealed record Catalog(Guid Revision, List<MaterialGroup> Groups, List<MaterialItem> Materials,
+    List<SupplierColumn> Suppliers, List<Shade> Shades)
+{
+    static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    static bool Valid<T>(List<T>? rows, Func<T, Guid> id, Func<T, string> name) =>
+        rows != null && rows.All(x => x != null && id(x) != Guid.Empty && !string.IsNullOrWhiteSpace(name(x)))
+        && rows.Select(id).Distinct().Count() == rows.Count;
+
+    bool ValidRows() => Valid(Groups, x => x.Id, x => x.Name) && Valid(Materials, x => x.Id, x => x.Name)
+        && Valid(Suppliers, x => x.Id, x => x.Name) && Valid(Shades, x => x.Id, x => x.Name);
+
+    public static async Task Initialize(Inventory db)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS inventory_v6.catalog (
+                singleton boolean PRIMARY KEY CHECK (singleton),
+                revision uuid NOT NULL, payload jsonb NOT NULL)
+            """);
+        if (!await db.Database.SqlQueryRaw<bool>("SELECT EXISTS (SELECT 1 FROM inventory_v6.catalog) AS \"Value\"").SingleAsync())
+        {
+            string[] files = ["kategorije.json", "katalog.json", "dobavljaci.json", "nijanse.json"];
+            var source = await db.Archive.AsNoTracking().Where(x => files.Contains(x.Id)).ToDictionaryAsync(x => x.Id);
+            List<T> Load<T>(string file)
+            {
+                if (!source.TryGetValue(file, out var row)) return [];
+                using var reader = new StreamReader(new MemoryStream(row.Content), new UTF8Encoding(false,true));
+                using var document = JsonDocument.Parse(reader.ReadToEnd());
+                foreach (var item in document.RootElement.EnumerateArray())
+                    if (!item.TryGetProperty("id", out var key) || !key.TryGetGuid(out var id) || id == Guid.Empty)
+                        throw new InvalidDataException(file + " — nedostaje ID");
+                return document.RootElement.Deserialize<List<T>>(Json) ?? throw new InvalidDataException(file);
+            }
+            var seed = new Catalog(Guid.NewGuid(), Load<MaterialGroup>(files[0]), Load<MaterialItem>(files[1]),
+                Load<SupplierColumn>(files[2]), Load<Shade>(files[3]));
+            if (!seed.ValidRows()) throw new InvalidDataException("Proverite duplikate ID i prazne nazive u katalogu.");
+            var payload = JsonSerializer.Serialize(seed, Json);
+            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO inventory_v6.catalog VALUES (true,{seed.Revision},CAST({payload} AS jsonb)) ON CONFLICT DO NOTHING");
+        }
+        await tx.CommitAsync();
+    }
+
+    static async Task<Catalog> Read(Inventory db)
+    {
+        var json = await db.Database.SqlQueryRaw<string>("SELECT payload::text AS \"Value\" FROM inventory_v6.catalog").SingleAsync();
+        return JsonSerializer.Deserialize<Catalog>(json, Json) ?? throw new InvalidDataException();
+    }
+
+    public static void Map(WebApplication host)
+    {
+        host.MapGet("/catalog", (Inventory db) => Read(db));
+        host.MapPut("/catalog", Save);
+    }
+
+    static async Task<IResult> Save(Catalog next, Inventory db)
+    {
+        var old = await Read(db);
+        if (old.Revision != next.Revision) return Results.Conflict();
+        if (!next.ValidRows()) return Results.BadRequest();
+        var groups = next.Groups.Select(x => x.Id).ToHashSet();
+        var prior = old.Materials.ToDictionary(x => x.Id);
+        if (prior.Keys.Except(next.Materials.Select(x => x.Id)).Any()) return Results.BadRequest();
+        foreach (var item in next.Materials)
+        {
+            if (!groups.Contains(item.GroupId) && (!prior.TryGetValue(item.Id, out var previous) || previous.GroupId != item.GroupId || old.Groups.Any(x => x.Id == item.GroupId)))
+                return Results.BadRequest();
+        }
+        var saved = next with { Revision = Guid.NewGuid() };
+        var payload = JsonSerializer.Serialize(saved, Json);
+        var changed = await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE inventory_v6.catalog SET revision={saved.Revision}, payload=CAST({payload} AS jsonb) WHERE revision={next.Revision}");
+        return changed == 1 ? Results.Ok(saved) : Results.Conflict();
+    }
+
+    public static async Task Check(HttpClient http, int pass)
+    {
+        var state = (await http.GetFromJsonAsync<Catalog>("catalog"))!;
+        if (pass == 1)
+        {
+            var group = new MaterialGroup { Name = "Група" };
+            state.Groups.Add(group);
+            state.Materials.Add(new MaterialItem { Name = "Četkice", GroupId = group.Id, MinStockLevel = 4 });
+            state.Suppliers.Add(new SupplierColumn { Name = "Ђорђе", TaxNumber = "012345678", Notes = "Žuta" });
+            state.Shades.Add(new Shade { Name = "A2" });
+            using var response = await http.PutAsJsonAsync("catalog", state);
+            response.EnsureSuccessStatusCode();
+            if ((await http.PutAsJsonAsync("catalog", state)).StatusCode != System.Net.HttpStatusCode.Conflict) throw new Exception("Stale write");
+            var updated = (await response.Content.ReadFromJsonAsync<Catalog>())!;
+            updated.Materials.Single().IsActive = false;
+            updated.Suppliers.Single().Phone = "011";
+            (await http.PutAsJsonAsync("catalog", updated)).EnsureSuccessStatusCode();
+        }
+        if (pass == 2)
+        {
+            if (state.Materials.Single() is not { Name: "Četkice", IsActive: false, MinStockLevel: 4 } ||
+                state.Groups.Single().Id != state.Materials.Single().GroupId || state.Shades.Single().Name != "A2" ||
+                state.Suppliers.Single() is not { Name: "Ђорђе", TaxNumber: "012345678", Phone: "011", Notes: "Žuta" }) throw new Exception("Catalog restart");
+            state.Groups.Clear();
+            if ((await http.PutAsJsonAsync("catalog", state)).StatusCode != System.Net.HttpStatusCode.BadRequest) throw new Exception("Group protection");
+            Console.WriteLine("Catalog restart, Cyrillic, supplier details, deactivation and group protection passed.");
+        }
     }
 }
