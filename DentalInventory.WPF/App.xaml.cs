@@ -1,3 +1,6 @@
+using DentalInventory.Application.Abstractions;
+using DentalInventory.Application.ViewModels;
+using DentalInventory.Infrastructure.Json;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Windows.Controls;
@@ -28,6 +31,19 @@ public partial class App : System.Windows.Application
 
         try
         {
+            if (e.Args.Contains("--catalog-check"))
+            {
+                ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                try
+                {
+                    using var http = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:5179/") };
+                    http.DefaultRequestHeaders.Authorization = new("Bearer", Environment.GetEnvironmentVariable("INVENTORY_TOKEN"));
+                    await ServerReceiptWindow.OpenCatalog(http, null);
+                    Shutdown(0);
+                }
+                catch (Exception ex) { Console.Error.WriteLine(ex); Shutdown(2); }
+                return;
+            }
             if (e.Args.Contains("--server-receipts"))
             {
                 MainWindow = new ServerReceiptWindow();
@@ -107,6 +123,14 @@ public partial class App : System.Windows.Application
 
     private static void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
+        if (e.Exception is CatalogWriteException error)
+        {
+            e.Handled = true;
+            var editor = Current.Windows.OfType<MainWindow>().FirstOrDefault();
+            MessageBox.Show(error.Message, "Probni katalog", MessageBoxButton.OK, MessageBoxImage.Warning);
+            editor?.Close();
+            return;
+        }
         AppLogger.Log("WPF Dispatcher", e.Exception);
         MessageBox.Show(
             "Došlo je do neočekivane greške. Detalji su sačuvani u log datoteci.\n\n" +
@@ -155,6 +179,19 @@ internal sealed class ServerReceiptWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         var panel = new DockPanel { Margin = new Thickness(20) };
         var title = new TextBlock { Text = "Prijem robe · lokalni server · izmene se čuvaju u PostgreSQL bazi", FontSize = 17, Margin = new Thickness(0,0,0,15), TextWrapping = TextWrapping.Wrap };
+        if (Environment.GetEnvironmentVariable("INVENTORY_CATALOG") == "1")
+        {
+            var catalog = new Button { Content = "Katalog materijala i dobavljača", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12), Padding = new Thickness(16, 8, 16, 8) };
+            DockPanel.SetDock(catalog, Dock.Top);
+            panel.Children.Add(catalog);
+            catalog.Click += async (_, _) =>
+            {
+                catalog.IsEnabled = false;
+                try { await OpenCatalog(client, this); }
+                catch (Exception ex) { MessageBox.Show(this, "Katalog nije otvoren. " + ex.Message, "Probna baza", MessageBoxButton.OK, MessageBoxImage.Warning); }
+                finally { catalog.IsEnabled = true; }
+            };
+        }
         DockPanel.SetDock(title, Dock.Top); panel.Children.Add(title);
         DockPanel.SetDock(status, Dock.Bottom); panel.Children.Add(status);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0,12,0,0) };
@@ -176,6 +213,50 @@ internal sealed class ServerReceiptWindow : Window
         refresh.Click += async (_, _) => await Execute(false);
         post.Click += async (_, _) => await Execute(true);
         Closed += (_, _) => client.Dispose();
+    }
+
+    internal static async Task OpenCatalog(HttpClient http, Window? owner)
+    {
+        var catalog = await ServerCatalog.OpenAsync(http);
+        if (owner != null && !owner.IsVisible) return;
+        // Other ViewModels are constructed by the shared window. Keep their local
+        // services away from both the live 5.3 folder and the executable folder.
+        var sandbox = Directory.CreateTempSubdirectory("DentalInventory-Catalog-").FullName;
+        try
+        {
+            var services = new ServiceCollection();
+            services.AddLogging();
+            services.AddDentalInventoryInfrastructure();
+            services.AddDentalInventoryDesktop();
+            services.AddSingleton(new AppPaths(baseDir: sandbox, storageDir: sandbox));
+            services.AddSingleton<IMaterialCatalogService>(catalog);
+            services.AddSingleton<ISupplierService>(catalog);
+            services.AddSingleton<IShadeCatalogService>(catalog);
+            using var provider = services.BuildServiceProvider();
+            var dialog = provider.GetRequiredService<MainWindow>();
+            if (owner != null)
+            {
+                dialog.Owner = owner;
+                dialog.ShowDialog();
+                return;
+            }
+            // Read-only startup check on the isolated Windows CI database.
+            dialog.Show();
+            await dialog.Dispatcher.InvokeAsync(() => dialog.UpdateLayout(), DispatcherPriority.ApplicationIdle);
+            var main = (MainViewModel)dialog.DataContext;
+            var section = (MainSectionViewModel)main.Tabs.Single();
+            var vm = (KatalogViewModel)section.SelectedPage!;
+            if (main.SelectedTab != section || vm.Groups.Single().Name != "Група" || vm.Materials.Single().IsActive ||
+                vm.Suppliers.Single().TaxNumber != "012345678" || vm.Shades.Single().Name != "A2")
+                throw new InvalidDataException("Unexpected WPF catalog.");
+            dialog.Close();
+        }
+        finally
+        {
+            try { Directory.Delete(sandbox, true); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
     }
 
     private async Task Execute(bool submit)
