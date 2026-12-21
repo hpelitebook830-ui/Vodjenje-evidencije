@@ -133,7 +133,10 @@ public partial class App : System.Windows.Application
 }
 internal sealed class ServerReceiptWindow : Window
 {
-    private sealed record Line(Guid Id, Guid OrderId, string Number, string Supplier, string Material, string Shade, string Unit, decimal Ordered, decimal Received, decimal Remaining);
+    private sealed record Line(Guid Id, Guid OrderId, string Number, string Supplier, string Material, string Shade, string Unit, decimal Ordered, decimal Received, decimal Remaining)
+    {
+        public string ReceiptState => Remaining == 0 ? "✓ Primljeno" : Received > 0 ? "Delimično" : "Čeka prijem";
+    }
     private readonly HttpClient client = new() { BaseAddress = new Uri("http://127.0.0.1:5179/"), Timeout = TimeSpan.FromSeconds(12) };
     private readonly DataGrid rows = new() { IsReadOnly = true, AutoGenerateColumns = false, SelectionMode = DataGridSelectionMode.Single, CanUserAddRows = false };
     private readonly TextBox quantity = new() { Width = 110, Margin = new Thickness(8,0,8,0) };
@@ -160,6 +163,13 @@ internal sealed class ServerReceiptWindow : Window
         DockPanel.SetDock(actions, Dock.Bottom); panel.Children.Add(actions);
         foreach (var pair in new[] { ("Narudžbina", "Number"), ("Dobavljač", "Supplier"), ("Materijal", "Material"), ("Nijansa", "Shade"), ("JM", "Unit"), ("Naručeno", "Ordered"), ("Primljeno", "Received"), ("Preostalo", "Remaining") })
             rows.Columns.Add(new DataGridTextColumn { Header = pair.Item1, Binding = new System.Windows.Data.Binding(pair.Item2), MinWidth = 70 });
+        var textStyle = new Style(typeof(TextBlock));
+        var done = new DataTrigger { Binding = new System.Windows.Data.Binding("Remaining"), Value = 0m };
+        done.Setters.Add(new Setter(TextBlock.BackgroundProperty, System.Windows.Media.Brushes.DarkGreen));
+        done.Setters.Add(new Setter(TextBlock.ForegroundProperty, System.Windows.Media.Brushes.White));
+        textStyle.Triggers.Add(done);
+        rows.Columns.Add(new DataGridTextColumn { Header = "Status", Binding = new System.Windows.Data.Binding("ReceiptState"), ElementStyle = textStyle, MinWidth = 100 });
+        rows.CanUserSortColumns = false;
         panel.Children.Add(rows); Content = panel;
         rows.SelectionChanged += (_, _) => { quantity.Clear(); post.IsEnabled = !busy && rows.SelectedItem is Line { Remaining: > 0 }; };
         Loaded += async (_, _) => await Execute(false);
@@ -183,13 +193,16 @@ internal sealed class ServerReceiptWindow : Window
                     status.Text = "Unesi pozitivnu količinu do preostale naručene količine.";
                     return;
                 }
-                if (MessageBox.Show(this, $"Potvrđuješ prijem {amount} {line.Unit} za {line.Material} {line.Shade} ({line.Number})?", "Prijem u PostgreSQL", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+                if (MessageBox.Show(this, $"Potvrđuješ prijem {amount} {line.Unit} za {line.Material} {line.Shade} ({line.Number}, {line.Supplier})?\nPreostalo posle prijema: {line.Remaining - amount} {line.Unit}", "Prijem u PostgreSQL", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
                 using var result = await client.PostAsJsonAsync("receipts", new { RequestId = Guid.NewGuid(), line.OrderId, LineId = line.Id, Quantity = amount, ExpectedReceived = line.Received });
                 if (result.StatusCode != System.Net.HttpStatusCode.Conflict) { result.EnsureSuccessStatusCode(); saved = true; }
             }
+            var selectedId = (rows.SelectedItem as Line)?.Id;
             rows.ItemsSource = null;
             var list = await client.GetFromJsonAsync<Line[]>("orders") ?? throw new InvalidDataException();
             rows.ItemsSource = list;
+            rows.SelectedItem = list.FirstOrDefault(x => x.Id == selectedId);
+            if (rows.SelectedItem != null) rows.ScrollIntoView(rows.SelectedItem);
             status.Text = saved ? "Prijem je sačuvan na serveru." : submit ? "Stanje je promenjeno. Proveri osvežene količine." : $"Broj stavki: {list.Length}. Izaberi stavku za prijem.";
         }
         catch (Exception)
