@@ -209,7 +209,10 @@ static class Demo
     public static async Task Run(bool checkOnly)
     {
         var bin = new[] { "18", "17", "16" }.Select(v => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PostgreSQL", v, "bin"))
-            .FirstOrDefault(p => File.Exists(Path.Combine(p, "initdb.exe"))) ?? throw new InvalidOperationException("Potreban je PostgreSQL 18, 17 ili 16 u Program Files.");
+            .Append(@"D:\PostgreSQL\bin")
+            .FirstOrDefault(p => new[] { "initdb.exe", "pg_ctl.exe", "postgres.exe" }
+                .All(tool => File.Exists(Path.Combine(p, tool))))
+            ?? throw new InvalidOperationException(@"Nedostaju PostgreSQL alati (initdb.exe, pg_ctl.exe, postgres.exe). Proverite Program Files\PostgreSQL ili D:\PostgreSQL\bin.");
         var root = Directory.CreateTempSubdirectory("DentalInventory-Demo-").FullName;
         var cluster = Path.Combine(root, "cluster");
         var key = Path.Combine(root, "key.txt");
@@ -219,6 +222,7 @@ static class Demo
         listener.Start();
         var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
         listener.Stop();
+        if (port == 5433) throw new InvalidOperationException("Port 5433 je rezervisan za DentalEMR. Ponovo pokrenite DEMO.");
         async Task RunTool(string name, params string[] parameters)
         {
             var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(bin, name + ".exe")) { UseShellExecute = false, WorkingDirectory = root };
