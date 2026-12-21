@@ -214,7 +214,21 @@ static class Checks
             var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
             File.WriteAllText(Path.Combine(dir.FullName, "narudzbine.json"), JsonSerializer.Serialize(new[] { order }, options), Encoding.UTF8);
             File.WriteAllText(Path.Combine(dir.FullName, "stomatoloske_nabavke.json"), JsonSerializer.Serialize(new[] { new StockTransaction { Tip = TransactionType.Ulaz, Materijal = "Test", Kolicina = 2 } }, options));
+            var seedGroup = new MaterialGroup { Name = "Тест" };
+            var seedItem = new MaterialItem { Name = "Проба", GroupId = seedGroup.Id, IsActive = false, CoverageDays = 22 };
+            var seedSupplier = new SupplierColumn { Name = "Đorđe", Address = "Žuta 4", BankAccount = "001", RegistrationNumber = "0002", Website = "example.org", ContactPerson = "Ана" };
+            File.WriteAllText(Path.Combine(dir.FullName, "kategorije.json"), JsonSerializer.Serialize(new[] { seedGroup }, options), Encoding.UTF8);
+            File.WriteAllText(Path.Combine(dir.FullName, "katalog.json"), JsonSerializer.Serialize(new[] { seedItem }, options), Encoding.UTF8);
+            File.WriteAllText(Path.Combine(dir.FullName, "dobavljaci.json"), JsonSerializer.Serialize(new[] { seedSupplier }, options), Encoding.UTF8);
+            File.WriteAllText(Path.Combine(dir.FullName, "nijanse.json"), JsonSerializer.Serialize(new[] { new Shade { Name = "A3" } }, options), Encoding.UTF8);
             await Operations.Import(db, dir.FullName);
+            await Catalog.Initialize(db);
+            var migrated = await Catalog.Read(db);
+            if (migrated.Groups.Single().Id != seedGroup.Id || migrated.Materials.Single().Id != seedItem.Id ||
+                migrated.Materials.Single() is not { IsActive: false, CoverageDays: 22, Name: "Проба" } ||
+                migrated.Suppliers.Single() is not { Address: "Žuta 4", BankAccount: "001", RegistrationNumber: "0002", Website: "example.org", ContactPerson: "Ана" } ||
+                migrated.Shades.Single().Name != "A3") throw new Exception("Catalog migration mismatch");
+            Console.WriteLine("Nonempty 5.3 catalog archive migration passed.");
             var r = new Receipt(Guid.NewGuid(), order.Id, line.Id, 6, 0);
             if (await Operations.Receive(db, r) != "posted" || await Operations.Receive(db, r) != "duplicate" ||
                 await Operations.Receive(db, r with { RequestId = Guid.NewGuid() }) != "conflict" ||
@@ -349,6 +363,21 @@ static class Demo
                 http.DefaultRequestHeaders.Authorization = new("Bearer", token);
                 var lines = await http.GetFromJsonAsync<OrderRow[]>("orders");
                 if (pass > 0) await Catalog.Check(http, pass);
+                if (pass == 2)
+                {
+                    var check = new System.Diagnostics.ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "desktop", "DentalInventory.WPF.exe"), "--catalog-check")
+                    {
+                        UseShellExecute = false, RedirectStandardError = true
+                    };
+                    check.Environment["INVENTORY_TOKEN"] = token;
+                    using var process = System.Diagnostics.Process.Start(check)!;
+                    var stderr = process.StandardError.ReadToEndAsync();
+                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+                    try { await process.WaitForExitAsync(timeout.Token); }
+                    catch (OperationCanceledException) { process.Kill(true); throw; }
+                    if (process.ExitCode != 0) throw new Exception("WPF catalog startup failed: " + await stderr);
+                    Console.WriteLine("Original WPF catalog loaded PostgreSQL records after restart.");
+                }
                 if (pass == 3)
                 {
                     if (lines?.Length != 0) throw new Exception("Unexpected orders");
@@ -522,7 +551,7 @@ sealed record Catalog(Guid Revision, List<MaterialGroup> Groups, List<MaterialIt
         await tx.CommitAsync();
     }
 
-    static async Task<Catalog> Read(Inventory db)
+    internal static async Task<Catalog> Read(Inventory db)
     {
         var json = await db.Database.SqlQueryRaw<string>("SELECT payload::text AS \"Value\" FROM inventory_v6.catalog").SingleAsync();
         return JsonSerializer.Deserialize<Catalog>(json, Json) ?? throw new InvalidDataException();
