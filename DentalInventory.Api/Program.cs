@@ -138,9 +138,12 @@ static class Operations
         await tx.CommitAsync();
         return "posted";
     }
-    public static async Task Import(Inventory db, string directory)
+    public const string StockFile = "stomatoloske_nabavke.json";
+    public const string OrdersFile = "narudzbine.json";
+
+    public static async Task Import(Inventory db, string directory, string[]? confirmedAbsent = null)
     {
-        var files = new[] { "stomatoloske_nabavke.json", "narudzbine.json", "katalog.json", "kategorije.json", "nijanse.json", "dobavljaci.json", "cene_matrica.json" };
+        var files = new[] { StockFile, OrdersFile, "katalog.json", "kategorije.json", "nijanse.json", "dobavljaci.json", "cene_matrica.json" };
         await using var tx = await db.Database.BeginTransactionAsync();
         if (await db.Archive.AnyAsync() || await db.Lines.AnyAsync() || await db.Movements.AnyAsync()) throw new InvalidOperationException("Destination is not empty.");
         var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
@@ -149,8 +152,12 @@ static class Operations
         foreach (var file in files)
         {
             var path = Path.Combine(directory, file);
-            if (!File.Exists(path) && file != files[0] && file != files[1]) continue;
-            var bytes = await File.ReadAllBytesAsync(path);
+            byte[] bytes;
+            try { bytes = await File.ReadAllBytesAsync(path); }
+            catch (FileNotFoundException) when ((file != StockFile && file != OrdersFile) || confirmedAbsent?.Contains(file) == true)
+            {
+                continue;
+            }
             archive.Add(file, bytes);
             db.Archive.Add(new SourceFile { Id = file, Content = bytes });
             using var json = JsonDocument.Parse(new MemoryStream(bytes, bytes.AsSpan().StartsWith(Encoding.UTF8.GetPreamble()) ? 3 : 0, bytes.Length - (bytes.AsSpan().StartsWith(Encoding.UTF8.GetPreamble()) ? 3 : 0)));
@@ -176,6 +183,7 @@ static class Operations
             }
         }
         await db.SaveChangesAsync();
+        if (archive.Count == 0) throw new InvalidDataException("Nema prepoznatih podataka verzije 5.3.");
         var expectedLines = db.Lines.Local.OrderBy(x => x.Id).ToArray();
         var expectedMoves = db.Movements.Local.OrderBy(x => x.Id).ToArray();
         db.ChangeTracker.Clear();
@@ -299,8 +307,27 @@ static class Demo
                     {
                         if (File.Exists(marker)) throw new InvalidDataException("Prazna baza nakon prenosa.");
                         var snapshot = LocalStore.Snapshot(source!, root);
-                        await Operations.Import(db, snapshot);
+                        var present = Directory.GetFiles(snapshot).Select(Path.GetFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                        var absent = new[] { Operations.StockFile, Operations.OrdersFile }.Where(f => !present.Contains(f)).ToArray();
+                        if (absent.Length > 0 && pass == 0)
+                        {
+                            Console.WriteLine("U kopiji 5.3 nedostaju sledece evidencije:");
+                            foreach (var file in absent)
+                                Console.WriteLine((file == Operations.StockFile ? "- Prijem i trosenje: " : "- Narudzbine: ") + file);
+                            Console.WriteLine("Ako ocekujete ove podatke, pritisnite Enter za prekid i proverite izvor.");
+                            Console.WriteLine("Nedostajuce evidencije ostace prazne. Kasnije izmene u 5.3 se ne prenose automatski.");
+                            Console.Write("Za probu sa praznim evidencijama upisite DA i pritisnite Enter: ");
+                            if (!string.Equals(Console.ReadLine()?.Trim(), "DA", StringComparison.OrdinalIgnoreCase))
+                            {
+                                Console.WriteLine("Prenos je otkazan. Mozete pokusati ponovo.");
+                                return;
+                            }
+                        }
+                        await Operations.Import(db, snapshot, absent);
                     }
+                    if (!await db.Archive.AnyAsync(x => x.Id == Operations.StockFile)) Console.WriteLine("Upozorenje: istorija prometa iz 5.3 nije bila u kopiji.");
+                    if (!await db.Archive.AnyAsync(x => x.Id == Operations.OrdersFile)) Console.WriteLine("Nema fajla narudzbina iz 5.3. Tabela prijema je prazna.");
+                    if (pass == 3 && (await db.Archive.CountAsync() != 5 || await db.Movements.AnyAsync())) throw new Exception("Unexpected preview archive");
                     if (!File.Exists(marker)) File.WriteAllText(marker, DateTime.UtcNow.ToString("O"));
                     Console.WriteLine($"Stavke: {await db.Lines.CountAsync()}, promene: {await db.Movements.CountAsync()}, JSON: {await db.Archive.CountAsync()}");
                 }
@@ -317,6 +344,12 @@ static class Demo
                 if ((await http.GetAsync("orders")).StatusCode != System.Net.HttpStatusCode.Unauthorized) throw new Exception("Authorization");
                 http.DefaultRequestHeaders.Authorization = new("Bearer", token);
                 var lines = await http.GetFromJsonAsync<OrderRow[]>("orders");
+                if (pass == 3)
+                {
+                    if (lines?.Length != 0) throw new Exception("Unexpected orders");
+                    Console.WriteLine("Five-file preview without stock or orders passed.");
+                    return;
+                }
                 if (pass > 0)
                 {
                     if (lines?.Length != 2 || lines[0].Material != "Рукавице" || lines[1].Material != "Četkice" || lines[0].Supplier != "Đorđe" || lines[0].Received != (pass == 1 ? 0 : 6)) throw new Exception("Restart mismatch");
@@ -417,6 +450,19 @@ static class LocalStore
         File.WriteAllText(Path.Combine(data, "stomatoloske_nabavke.json"), "[]");
         foreach (var file in new[] { "katalog", "kategorije", "dobavljaci", "nijanse" }) File.WriteAllText(Path.Combine(data, file + ".json"), "[]");
         File.WriteAllText(Path.Combine(data, "cene_matrica.json"), "{}");
+        var minimal = Path.Combine(test, "minimal");
+        var minimalData = Directory.CreateDirectory(Path.Combine(minimal, "data")).FullName;
+        foreach (var file in Directory.GetFiles(data))
+        {
+            var name = Path.GetFileName(file);
+            if (name != Operations.StockFile && name != Operations.OrdersFile) File.Copy(file, Path.Combine(minimalData, name));
+        }
+        await Demo.Run(false, Path.Combine(test, "five"), minimal, 3);
+        File.Copy(Path.Combine(data, Operations.OrdersFile), Path.Combine(minimalData, Operations.OrdersFile));
+        await Demo.Run(false, Path.Combine(test, "six"), minimal, 1);
+        await Demo.Run(false, Path.Combine(test, "six"), minimal, 2);
+        if (File.Exists(Path.Combine(minimalData, Operations.StockFile))) throw new Exception("Source changed");
+        Console.WriteLine("Missing stock file with existing orders and restart passed.");
         await Demo.Run(false, home, source, 1);
         await Demo.Run(false, home, source, 2);
         var backup = Directory.GetDirectories(Path.Combine(home, "backup")).Single();
