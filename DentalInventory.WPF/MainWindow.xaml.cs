@@ -45,7 +45,16 @@ public partial class MainWindow : Window
         _backupService = backupService;
         _updateService = updateService;
         _viewModel = vm;
-        LoadSettings();
+        if (catalog is ServerCatalog server)
+        {
+            Title = "DentalInventory 6.0 • PostgreSQL • Probni katalog";
+            var section = vm.Tabs.OfType<MainSectionViewModel>().Single(s => s.Pages.OfType<KatalogViewModel>().Any());
+            vm.SelectedTab = section;
+            foreach (var other in vm.Tabs.Where(item => item != section).ToArray()) vm.Tabs.Remove(other);
+            vm.BackupInfo = "Probna baza • odvojeno od 5.3";
+            Closing += (_, e) => { if (server.Writing) e.Cancel = true; };
+        }
+        else LoadSettings();
         _themeManager = new ThemeManager(this, UpdateThemeToggleContent);
         DataContext = vm;
         vm.UpdateInstallationStarted += (_, _) => Dispatcher.BeginInvoke(new Action(Close));
@@ -92,6 +101,13 @@ public partial class MainWindow : Window
         theme.Items.Add(light);
         theme.Items.Add(dark);
         menu.Items.Add(theme);
+        if (_catalog is ServerCatalog)
+        {
+            menu.PlacementTarget = SettingsSidebarButton;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
+            menu.IsOpen = true;
+            return;
+        }
         menu.Items.Add(new Separator());
         var backup = new MenuItem { Header = "💾 Napravi backup" };
         backup.Click += async (_, _) => await CreateBackupFromMenuAsync();
@@ -338,7 +354,14 @@ public partial class MainWindow : Window
 
         var dijalog = new DobavljacDialog { Owner = this };
         if (dijalog.ShowDialog() == true && dijalog.Rezultat != null)
-            await katalog.DodajDobavljacaAsync(dijalog.Rezultat);
+        {
+            if (_supplierService is ServerCatalog server)
+            {
+                await server.AddCompleteSupplierAsync(dijalog.Rezultat);
+                await katalog.LoadAllAsync();
+            }
+            else await katalog.DodajDobavljacaAsync(dijalog.Rezultat);
+        }
     }
 
     private async void DodajNijansu_Click(object sender, RoutedEventArgs e)
