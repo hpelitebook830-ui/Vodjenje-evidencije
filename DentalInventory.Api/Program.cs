@@ -154,7 +154,10 @@ static class Operations
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
         foreach (var copy in await db.Archive.AsNoTracking().ToListAsync())
-            if (!archive[copy.Id].SequenceEqual(copy.Content) || !copy.Content.SequenceEqual(await File.ReadAllBytesAsync(Path.Combine(directory, copy.Id)))) throw new InvalidDataException(copy.Id);
+            {
+            var source = await File.ReadAllBytesAsync(Path.Combine(directory, copy.Id));
+            if (!archive[copy.Id].SequenceEqual(copy.Content) || !copy.Content.SequenceEqual(source)) throw new InvalidDataException(copy.Id);
+        }
         await tx.CommitAsync();
     }
 }
