@@ -66,6 +66,11 @@ app.Use(async (context, next) =>
 });
 app.MapGet("/orders", (Inventory db) => db.Lines.AsNoTracking().OrderBy(l => l.Number).ThenBy(l => l.OrderId).ThenBy(l => l.Position).ThenBy(l => l.Id).ToListAsync());
 app.MapGet("/movements", (Inventory db) => db.Movements.AsNoTracking().ToListAsync());
+app.MapPost("/receipts/all", async (Receipt[] items, Inventory db) =>
+{
+    var result = await Operations.ReceiveAll(db, items);
+    return Results.Json(new { result }, statusCode: result switch { "invalid" => 400, "conflict" => 409, _ => 200 });
+});
 app.MapPost("/receipts", async (Receipt input, Inventory db) =>
 {
     var result = await Operations.Receive(db, input);
@@ -128,6 +133,30 @@ static class Operations
         if (r.Quantity <= 0 || r.ExpectedReceived < 0 || r.RequestId == Guid.Empty) return "invalid";
         await using var tx = await db.Database.BeginTransactionAsync();
         await db.Database.ExecuteSqlRawAsync("LOCK TABLE inventory_v6.\"Movements\" IN SHARE ROW EXCLUSIVE MODE");
+        var result = await PostLine(db, r);
+        if (result == "posted") await tx.CommitAsync();
+        return result;
+    }
+
+    public static async Task<string> ReceiveAll(Inventory db, Receipt[] items)
+    {
+        if (items.Length == 0 || items.Any(r => r == null || r.Quantity <= 0 || r.RequestId == Guid.Empty) ||
+            items.Select(r => r.OrderId).Distinct().Count() != 1 || items.Select(r => r.LineId).Distinct().Count() != items.Length ||
+            items.Select(r => r.RequestId).Distinct().Count() != items.Length) return "invalid";
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlRawAsync("LOCK TABLE inventory_v6.\"Movements\" IN SHARE ROW EXCLUSIVE MODE");
+        var id = items[0].OrderId;
+        var open = await db.Lines.AsNoTracking().Where(l => l.OrderId == id && l.Received < l.Ordered).ToDictionaryAsync(l => l.Id);
+        if (open.Count != items.Length || items.Any(r => !open.TryGetValue(r.LineId, out var line) ||
+            line.Received != r.ExpectedReceived || line.Remaining != r.Quantity)) return "conflict";
+        foreach (var item in items)
+            if (await PostLine(db, item) != "posted") return "conflict";
+        await tx.CommitAsync();
+        return "posted";
+    }
+
+    private static async Task<string> PostLine(Inventory db, Receipt r)
+    {
         var line = await db.Lines.AsNoTracking().SingleOrDefaultAsync(x => x.Id == r.LineId && x.OrderId == r.OrderId);
         if (line == null) return "invalid";
         var prior = await db.Movements.AsNoTracking().SingleOrDefaultAsync(x => x.Id == r.RequestId);
@@ -140,7 +169,6 @@ static class Operations
             Material = line.Material, Shade = line.Shade, Unit = line.Unit, Delta = r.Quantity,
             Value = line.Price * r.Quantity, Date = DateTimeOffset.UtcNow.ToString("O") });
         await db.SaveChangesAsync();
-        await tx.CommitAsync();
         return "posted";
     }
     public const string StockFile = "stomatoloske_nabavke.json";
@@ -752,6 +780,17 @@ static class Purchasing
             var orders = (await http.GetFromJsonAsync<OrderRow[]>("orders"))!;
             if (orders.Length != 2 || orders.Single(o => o.OrderId == batch[0].Id).Remaining != 5 - received || orders.Sum(o => o.Remaining) != 15 - received) throw new Exception("Outstanding quantity");
         }
+        var multi = Order("Test B");
+        multi.OrderNumber = "Multi";
+        multi.Lines.Add(Order("Test B").Lines[0]);
+        (await http.PostAsJsonAsync("orders", new[] { multi })).EnsureSuccessStatusCode();
+        (await http.PostAsJsonAsync("receipts", new Receipt(Guid.NewGuid(), multi.Id, multi.Lines[0].Id, 6, 0))).EnsureSuccessStatusCode();
+        var rest = new[] { new Receipt(Guid.NewGuid(), multi.Id, multi.Lines[0].Id, 4, 6), new Receipt(Guid.NewGuid(), multi.Id, multi.Lines[1].Id, 10, 0) };
+        if ((await http.PostAsJsonAsync("receipts/all", rest.Take(1))).IsSuccessStatusCode) throw new Exception("Incomplete receipt accepted");
+        (await http.PostAsJsonAsync("receipts/all", rest)).EnsureSuccessStatusCode();
+        if ((await http.PostAsJsonAsync("receipts/all", rest)).IsSuccessStatusCode ||
+            (await http.GetFromJsonAsync<OrderRow[]>("orders"))!.Where(l => l.OrderId == multi.Id).Sum(l => l.Received) != 20) throw new Exception("Receive all");
+        Console.WriteLine("Atomic receipt of remaining 4 and 10 passed.");
         Console.WriteLine("Matrix revision, atomic orders, duplicate order and split receipt passed.");
     }
 }
