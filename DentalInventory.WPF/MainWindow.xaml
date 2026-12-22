@@ -95,6 +95,28 @@
         <Style TargetType="{x:Type ListBoxItem}">
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
         </Style>
+        <Style TargetType="TabItem">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Pill" CornerRadius="10" BorderThickness="1" Padding="11,6" Margin="0,2,6,7"
+                                BorderBrush="{DynamicResource ThemeBorderBrush}" Background="{DynamicResource ThemeSurfaceBrush}">
+                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Pill" Property="Background" Value="#202583CB"/></Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Pill" Property="Background" Value="#302583CB"/>
+                                <Setter TargetName="Pill" Property="BorderBrush" Value="#388ACA"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource ThemeTextBrush}"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style TargetType="{x:Type TabControl}">
             <Setter Property="Foreground" Value="{DynamicResource ThemeTextBrush}"/>
             <Setter Property="Background" Value="{DynamicResource ThemeSurfaceBrush}"/>
@@ -630,7 +652,7 @@
                     </Border>
                     <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,12">
                         <Button Content="Dodaj stavku" Command="{Binding DodajUKorpuCommand}" Background="#EF6C00" Foreground="White" Padding="14,8" FontWeight="Bold" BorderThickness="0" Margin="0,0,8,0">
-                            <Button.Style><Style TargetType="Button"><Setter Property="Visibility" Value="Visible"/><Style.Triggers><DataTrigger Binding="{Binding IsEditingBasketItem}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></Button.Style>
+                            <Button.Style><Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Visibility" Value="Visible"/><Style.Triggers><DataTrigger Binding="{Binding IsEditingBasketItem}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></Button.Style>
                         </Button>
                         <Button Content="Sačuvaj izmenu" Command="{Binding SacuvajIzmenuStavkeCommand}" Background="#2E7D32" Foreground="White" Padding="14,8" FontWeight="Bold" BorderThickness="0" Margin="0,0,8,0">
                             <Button.Style><Style TargetType="Button"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding IsEditingBasketItem}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></Button.Style>
@@ -642,7 +664,16 @@
                         <Button Content="Isprazni" Command="{Binding IsprazniKorpuCommand}" Background="#607D8B" Foreground="White" Padding="14,8" BorderThickness="0"/>
                         <TextBlock Text="{Binding StatusMessage}" Foreground="#546E7A" FontWeight="SemiBold" VerticalAlignment="Center" Margin="14,0,0,0" TextWrapping="Wrap"/>
                     </StackPanel>
+                    <ContentControl x:Name="OrderEditor" Grid.Row="3" Content="{DynamicResource PreviewBasket}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
                     <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+                        <ScrollViewer.Style>
+                            <Style TargetType="ScrollViewer">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Content, ElementName=OrderEditor}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ScrollViewer.Style>
                         <ItemsControl ItemsSource="{Binding BasketGroups}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
