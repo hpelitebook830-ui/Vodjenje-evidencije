@@ -293,6 +293,12 @@ internal sealed class ServerReceiptWindow : Window
             if (main.SelectedTab != section || vm.Groups.Single().Name != "Група" || vm.Materials.Single().IsActive ||
                 vm.Suppliers.Single().TaxNumber != "012345678" || vm.Shades.Single().Name != "A2")
                 throw new InvalidDataException("Unexpected WPF catalog.");
+            var toggle = (Button)dialog.FindName("SidebarToggleButton");
+            foreach (var direction in new[] { "‹", "›" })
+            {
+                if (!Equals(toggle.Content, direction) || !toggle.RenderTransform.Value.IsIdentity) throw new InvalidDataException("Sidebar direction");
+                toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
             main.SelectedTab = overviewSection;
             await dialog.Dispatcher.InvokeAsync(() => dialog.UpdateLayout(), DispatcherPriority.ApplicationIdle);
             if (await stock.GetStockOnHandAsync("Četkice") != 4 || await stock.GetStockOnHandAsync("Рукавице", (await stock.GetTransactionsAsync()).First(t => t.Materijal == "Рукавице").Nijansa) != 6)
@@ -306,6 +312,7 @@ internal sealed class ServerReceiptWindow : Window
                 var expected = page == incoming ? TransactionType.Ulaz : TransactionType.Izlaz;
                 if (!grid.Items.Cast<StockTransaction>().Any() || grid.Items.Cast<StockTransaction>().Any(t => t.Tip != expected) ||
                     grid.AlternationCount != 2 || Equals(grid.RowBackground, grid.AlternatingRowBackground)) throw new InvalidDataException("Warehouse rows");
+                await page.CheckCards();
                 if (!page.View.IsVisible || page.View.ActualHeight < 100) throw new InvalidDataException("Warehouse layout failed.");
             }
             dialog.Close();
@@ -451,6 +458,7 @@ internal sealed class WarehousePage : TabViewModelBase
         var top = new StackPanel();
         top.Children.Add(new TextBlock { Text = incoming ? "Ručni prijem bez narudžbine" : "Evidencija potrošnje", FontWeight = FontWeights.Bold, FontSize = 19 });
         if (incoming) top.Children.Add(new TextBlock { Text = "Za prijem po narudžbini zatvorite ovaj prozor i izaberite stavku u tabeli narudžbina.", TextWrapping = TextWrapping.Wrap });
+        top.Children.Add(context);
         top.Children.Add(Summary());
         var fields = new WrapPanel();
         void Field(string name, Control control)
@@ -468,7 +476,7 @@ internal sealed class WarehousePage : TabViewModelBase
         if (!incoming) Field("Prosek • dana", period);
         Field("Napomena", note);
         var clear = new Button { Content = "Svi materijali", Padding = new Thickness(10,5,10,5) };
-        clear.Click += (_, _) => { materials.SelectedIndex = -1; quantity.Clear(); note.Clear(); cost.Clear(); message.Text = ""; };
+        clear.Click += async (_, _) => { history.UnselectAll(); materials.SelectedIndex = -1; quantity.Clear(); note.Clear(); cost.Clear(); message.Text = ""; await ShowBalance(); };
         Field("", clear);
         var save = new Button { Content = incoming ? "Potvrdi prijem" : "Potvrdi trošenje", Padding = new Thickness(16,6,16,6),
             Background = System.Windows.Media.Brushes.SteelBlue, Foreground = System.Windows.Media.Brushes.White };
@@ -495,6 +503,7 @@ internal sealed class WarehousePage : TabViewModelBase
         }
         Grid.SetRow(history, 1);
         View.Children.Add(history);
+        history.SelectionChanged += async (_, _) => { if (materials.SelectedItem == null) await ShowBalance(); };
         materials.SelectionChanged += async (_, _) => { message.Text = ""; await ShowBalance(); };
         quantity.TextChanged += async (_, _) => await ShowBalance();
         period.SelectionChanged += async (_, _) => await ShowBalance();
@@ -533,27 +542,56 @@ internal sealed class WarehousePage : TabViewModelBase
         public object ConvertBack(object value, Type type, object parameter, System.Globalization.CultureInfo culture) => System.Windows.Data.Binding.DoNothing;
     }
     private static DateTime When(StockTransaction t) => DateTime.TryParse(t.Datum, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AllowWhiteSpaces, out var time) ? time : DateTime.MinValue;
+    private readonly TextBlock context = new() { Margin = new Thickness(0,8,0,0), FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+    private static bool Matches(MaterialItem item, StockTransaction row) => item.Name == row.Materijal && (item.Shade ?? "") == (row.Nijansa ?? "") && item.Unit == row.Jedinica;
+    // Called only by --catalog-check against the isolated restart fixture.
+    internal async Task CheckCards()
+    {
+        if (materials.SelectedItem != null || values.Any(v => v.Text is "—" or "" or "Nema podataka"))
+            throw new InvalidDataException("Missing initial cards");
+        var row = history.Items.Cast<StockTransaction>().Single(t => t.Materijal == "Četkice");
+        history.SelectedItem = row;
+        await ShowBalance();
+        if (values[0].Text != $"4 {row.Jedinica}" || !values[1].Text.StartsWith(incoming ? "10 " : "6 ") ||
+            !context.Text.Contains(row.Materijal) || materials.SelectedItem != null)
+            throw new InvalidDataException("Incorrect history card context");
+        history.UnselectAll();
+    }
     private async Task ShowBalance()
     {
-        var item = materials.SelectedItem as MaterialItem;
+        var selected = materials.SelectedItem as MaterialItem;
         var type = incoming ? TransactionType.Ulaz : TransactionType.Izlaz;
-        var data = (await stock.GetTransactionsAsync()).Where(t => t.Tip == type && (item == null ||
-            (t.Materijal == item.Name && t.Nijansa == (item.Shade ?? "") && t.Jedinica == item.Unit))).OrderByDescending(When).ToArray();
-        if (history.ItemsSource is not StockTransaction[] previous || !previous.SequenceEqual(data)) history.ItemsSource = data;
-        foreach (var text in values) text.Text = "—";
-        balance.Text = "Izaberite materijal za prikaz stanja i njegove istorije.";
+        var ledger = await stock.GetTransactionsAsync();
+        var rows = ledger.Where(t => t.Tip == type && (selected == null || Matches(selected, t)))
+            .OrderByDescending(When).ToArray();
+        if (history.ItemsSource is not StockTransaction[] previous || !previous.SequenceEqual(rows)) history.ItemsSource = rows;
+
+        // The card context never selects a posting target or narrows the all-material history.
+        var focus = history.SelectedItem as StockTransaction ?? rows.FirstOrDefault() ?? ledger.OrderByDescending(When).FirstOrDefault();
+        var item = selected;
+        if (item == null && focus != null)
+        {
+            item = (await catalog.GetMaterialsAsync()).FirstOrDefault(m => Matches(m, focus))
+                ?? new MaterialItem { Id = Guid.Empty, Name = focus.Materijal, Shade = focus.Nijansa, Unit = focus.Jedinica };
+        }
+        context.Text = item == null ? "Izaberite materijal" : selected != null ? item.DisplayName :
+            (history.SelectedItem == null ? "Poslednji promet • " : "Izabrani red • ") + item.DisplayName;
+        balance.Text = selected == null ? "Za novi unos izaberite materijal u polju iznad." : "";
+        foreach (var text in values) text.Text = "Nema podataka";
         if (item == null) return;
-        var amount = await stock.GetStockOnHandAsync(item.Name, item.Shade ?? "");
+        var data = rows.Where(t => Matches(item, t)).ToArray();
+        var amount = ledger.Where(t => Matches(item, t)).Sum(t => t.EfekatNaStanje);
         string Unit(decimal n) => $"{n:0.####} {item.Unit}";
         values[0].Text = Unit(amount);
+        values[1].Text = incoming ? "Nema prijema" : "Nema potrošnje";
         if (data.FirstOrDefault() is { } last) values[1].Text = Unit(last.Kolicina) + (When(last) == DateTime.MinValue ? "" : $"  •  {When(last):dd.MM.yyyy.}");
-        balance.Text = "";
-        var valid = Number(quantity.Text, out var n) && n > 0;
+        var valid = Number(quantity.Text, out var n) && n > 0 && selected != null;
         if (incoming)
         {
             var pending = (await stock.GetOrdersAsync()).Where(o => o.Status != "Zatvorena").SelectMany(o => o.Lines)
-                .Where(l => (l.MaterialId == item.Id || (l.MaterialId == Guid.Empty && l.MaterialName == item.Name)) && l.Shade == (item.Shade ?? "") && l.Unit == item.Unit).Sum(l => l.RemainingQty);
+                .Where(l => ((item.Id != Guid.Empty && l.MaterialId == item.Id) || (l.MaterialId == Guid.Empty && l.MaterialName == item.Name)) && l.Shade == (item.Shade ?? "") && l.Unit == item.Unit).Sum(l => l.RemainingQty);
             values[2].Text = Unit(pending);
+            values[3].Text = selected == null ? "Izaberite materijal" : "Unesite količinu";
             if (valid && n <= decimal.MaxValue - Math.Max(0m, amount)) values[3].Text = Unit(amount + n);
             return;
         }
@@ -564,12 +602,13 @@ internal sealed class WarehousePage : TabViewModelBase
         values[2].Text = Unit(avg) + "/dan";
         if (avg > 0 && used.Select(t => When(t).Date).Distinct().Count() >= 2)
             values[3].Text = $"{Math.Max(0d, (double)amount / (double)avg):0.#} dana";
-        else balance.Text = "Premalo dana sa potrošnjom za procenu trajanja zalihe.";
+        else values[3].Text = "Nedovoljno podataka";
         if (valid && n > amount) balance.Text = "Nema dovoljno materijala na stanju.";
         else if (valid && amount - n < item.MinStockLevel) balance.Text = "Posle trošenja zaliha će biti ispod minimuma.";
     }
     public override async Task RefreshAsync()
     {
+        history.UnselectAll();
         materials.ItemsSource = (await catalog.GetMaterialsAsync()).Where(m => m.IsActive).ToArray();
         suppliers.ItemsSource = await catalog.GetSuppliersAsync();
         message.Text = quantity.Text = note.Text = cost.Text = "";
