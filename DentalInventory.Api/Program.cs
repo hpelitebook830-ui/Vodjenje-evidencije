@@ -488,7 +488,7 @@ static class LocalStore
         File.WriteAllText(Path.Combine(data, "narudzbine.json"), JsonSerializer.Serialize(new[] { order }, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
         File.WriteAllText(Path.Combine(data, "stomatoloske_nabavke.json"), "[]");
         foreach (var file in new[] { "katalog", "kategorije", "dobavljaci", "nijanse" }) File.WriteAllText(Path.Combine(data, file + ".json"), "[]");
-        File.WriteAllText(Path.Combine(data, "cene_matrica.json"), "{}");
+        File.WriteAllText(Path.Combine(data, "cene_matrica.json"), "{}", Encoding.UTF8); // Legacy 5.3 file with UTF-8 BOM
         var minimal = Path.Combine(test, "minimal");
         var minimalData = Directory.CreateDirectory(Path.Combine(minimal, "data")).FullName;
         foreach (var file in Directory.GetFiles(data))
@@ -672,7 +672,9 @@ static class Purchasing
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS inventory_v6.matrix (singleton boolean PRIMARY KEY CHECK(singleton), revision uuid NOT NULL, payload jsonb NOT NULL)");
         if (await db.Database.SqlQueryRaw<bool>("SELECT EXISTS(SELECT 1 FROM inventory_v6.matrix) AS \"Value\"").SingleAsync()) return;
         var file = await db.Archive.AsNoTracking().SingleOrDefaultAsync(x => x.Id == "cene_matrica.json");
-        var seed = file == null ? null : JsonSerializer.Deserialize<Dictionary<string, MatrixState>>(file.Content, Json)?.GetValueOrDefault("11111111-1111-1111-1111-111111111111");
+        // Skip only the optional UTF-8 signature, preserving the archived bytes.
+        var offset = file != null && file.Content.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? Encoding.UTF8.Preamble.Length : 0;
+        var seed = file == null ? null : JsonSerializer.Deserialize<Dictionary<string, MatrixState>>(file.Content.AsSpan(offset), Json)?.GetValueOrDefault("11111111-1111-1111-1111-111111111111");
         var state = new MatrixState(Guid.NewGuid(), seed?.Rows ?? [], seed?.Suppliers ?? []);
         var payload = JsonSerializer.Serialize(state, Json);
         await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO inventory_v6.matrix VALUES(true,{state.Revision},CAST({payload} AS jsonb)) ON CONFLICT DO NOTHING");
