@@ -436,10 +436,10 @@ internal sealed class PreviewStock(HttpClient client, ServerCatalog catalog) : I
 internal sealed class WarehousePage : TabViewModelBase
 {
     public Grid View { get; } = new() { Margin = new Thickness(12) };
-    private readonly ComboBox materials = new() { DisplayMemberPath = "DisplayName", IsTextSearchEnabled = true, MinWidth = 240 };
-    private readonly ComboBox suppliers = new() { DisplayMemberPath = "Name", MinWidth = 175 };
+    private readonly ComboBox materials = new() { DisplayMemberPath = "DisplayName", IsTextSearchEnabled = true, MinWidth = 200 };
+    private readonly ComboBox suppliers = new() { DisplayMemberPath = "Name", MinWidth = 145 };
     private readonly TextBox quantity = new() { Width = 96 };
-    private readonly TextBox note = new() { MinWidth = 180 };
+    private readonly TextBox note = new() { MinWidth = 140 };
     private readonly TextBox cost = new() { Width = 110 };
     private readonly TextBlock balance = new() { FontWeight = FontWeights.SemiBold };
     private readonly TextBlock message = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,10,0,12) };
@@ -475,16 +475,20 @@ internal sealed class WarehousePage : TabViewModelBase
         if (incoming) Field("Ukupna cena", cost);
         if (!incoming) Field("Prosek • dana", period);
         Field("Napomena", note);
-        var clear = new Button { Content = "Svi materijali", Padding = new Thickness(10,5,10,5) };
+        var clear = new Button { Content = "Poništi filter", Padding = new Thickness(10,5,10,5) };
         clear.Click += async (_, _) => { history.UnselectAll(); materials.SelectedIndex = -1; quantity.Clear(); note.Clear(); cost.Clear(); message.Text = ""; await ShowBalance(); };
-        Field("", clear);
+
         var save = new Button { Content = incoming ? "Potvrdi prijem" : "Potvrdi trošenje", Padding = new Thickness(16,6,16,6),
             Background = System.Windows.Media.Brushes.SteelBlue, Foreground = System.Windows.Media.Brushes.White };
         Field("", save);
         top.Children.Add(fields);
         top.Children.Add(balance);
         top.Children.Add(message);
-        top.Children.Add(new TextBlock { Text = incoming ? "Istorija prijema" : "Istorija trošenja", FontWeight = FontWeights.Bold, Margin = new Thickness(0,0,0,8) });
+        var heading = new DockPanel { Margin = new Thickness(0,0,0,8) };
+        DockPanel.SetDock(clear, Dock.Right);
+        heading.Children.Add(clear);
+        heading.Children.Add(new TextBlock { Text = incoming ? "Istorija prijema" : "Istorija trošenja", VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.Bold });
+        top.Children.Add(heading);
         View.Children.Add(top);
         var columns = new List<(string Title, string Path)> { ("Datum", "Datum"), ("Materijal", "Materijal"), ("Nijansa", "Nijansa"), (incoming ? "Primljeno" : "Potrošeno", "Kolicina"), ("JM", "Jedinica") };
         if (incoming) columns.AddRange([("Dobavljač", "Dobavljac"), ("Jed. cena", "CenaPoJedinici"), ("Ukupna cena", "Cena")]);
@@ -510,10 +514,10 @@ internal sealed class WarehousePage : TabViewModelBase
         save.Click += async (_, _) =>
         {
             if (stock.Busy || stock.Uncertain) return;
-            fields.IsEnabled = false;
+            fields.IsEnabled = clear.IsEnabled = false;
             try { await Post(); }
             catch (Exception ex) { message.Text = ex.Message; }
-            finally { fields.IsEnabled = !stock.Uncertain; }
+            finally { fields.IsEnabled = clear.IsEnabled = !stock.Uncertain; }
         };
     }
     private readonly TextBlock[] values = Enumerable.Range(0, 4).Select(_ => new TextBlock { FontSize = 17, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap }).ToArray();
@@ -591,7 +595,7 @@ internal sealed class WarehousePage : TabViewModelBase
             var pending = (await stock.GetOrdersAsync()).Where(o => o.Status != "Zatvorena").SelectMany(o => o.Lines)
                 .Where(l => ((item.Id != Guid.Empty && l.MaterialId == item.Id) || (l.MaterialId == Guid.Empty && l.MaterialName == item.Name)) && l.Shade == (item.Shade ?? "") && l.Unit == item.Unit).Sum(l => l.RemainingQty);
             values[2].Text = Unit(pending);
-            values[3].Text = selected == null ? "Izaberite materijal" : "Unesite količinu";
+            values[3].Text = string.IsNullOrWhiteSpace(quantity.Text) ? Unit(amount) : selected == null ? "Izaberite materijal" : "Proverite količinu";
             if (valid && n <= decimal.MaxValue - Math.Max(0m, amount)) values[3].Text = Unit(amount + n);
             return;
         }
