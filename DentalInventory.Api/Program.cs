@@ -366,7 +366,7 @@ static class Demo
                 if ((await http.GetAsync("orders")).StatusCode != System.Net.HttpStatusCode.Unauthorized) throw new Exception("Authorization");
                 http.DefaultRequestHeaders.Authorization = new("Bearer", token);
                 var lines = await http.GetFromJsonAsync<OrderRow[]>("orders");
-                if (pass > 0) await Catalog.Check(http, pass);
+                if (pass > 0) { await Catalog.Check(http, pass); await Purchasing.Check(http, pass); }
                 if (pass == 2)
                 {
                     var check = new System.Diagnostics.ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "desktop", "DentalInventory.WPF.exe"), "--catalog-check")
@@ -526,6 +526,7 @@ sealed record Catalog(Guid Revision, List<MaterialGroup> Groups, List<MaterialIt
 
     public static async Task Initialize(Inventory db)
     {
+        await Purchasing.Initialize(db);
         await using var tx = await db.Database.BeginTransactionAsync();
         await db.Database.ExecuteSqlRawAsync("""
             CREATE TABLE IF NOT EXISTS inventory_v6.catalog (
@@ -563,6 +564,9 @@ sealed record Catalog(Guid Revision, List<MaterialGroup> Groups, List<MaterialIt
 
     public static void Map(WebApplication host)
     {
+        host.MapGet("/matrix", Purchasing.Load);
+        host.MapPut("/matrix", Purchasing.Save);
+        host.MapPost("/orders", Purchasing.Place);
         host.MapPost("/warehouse", Warehouse.Post);
         host.MapGet("/catalog", (Inventory db) => Read(db));
         host.MapPut("/catalog", Save);
@@ -656,5 +660,96 @@ static class Warehouse
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return Results.Ok(row);
+    }
+}
+
+sealed record MatrixState(Guid Revision, List<PriceMatrixRow> Rows, List<SupplierColumn> Suppliers);
+static class Purchasing
+{
+    static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    public static async Task Initialize(Inventory db)
+    {
+        await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS inventory_v6.matrix (singleton boolean PRIMARY KEY CHECK(singleton), revision uuid NOT NULL, payload jsonb NOT NULL)");
+        if (await db.Database.SqlQueryRaw<bool>("SELECT EXISTS(SELECT 1 FROM inventory_v6.matrix) AS \"Value\"").SingleAsync()) return;
+        var file = await db.Archive.AsNoTracking().SingleOrDefaultAsync(x => x.Id == "cene_matrica.json");
+        var seed = file == null ? null : JsonSerializer.Deserialize<Dictionary<string, MatrixState>>(file.Content, Json)?.GetValueOrDefault("11111111-1111-1111-1111-111111111111");
+        var state = new MatrixState(Guid.NewGuid(), seed?.Rows ?? [], seed?.Suppliers ?? []);
+        var payload = JsonSerializer.Serialize(state, Json);
+        await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO inventory_v6.matrix VALUES(true,{state.Revision},CAST({payload} AS jsonb)) ON CONFLICT DO NOTHING");
+    }
+    public static async Task<MatrixState> Load(Inventory db) => JsonSerializer.Deserialize<MatrixState>(
+        await db.Database.SqlQueryRaw<string>("SELECT payload::text AS \"Value\" FROM inventory_v6.matrix").SingleAsync(), Json)!;
+    public static async Task<IResult> Save(MatrixState input, Inventory db)
+    {
+        if (input.Rows == null || input.Suppliers == null || input.Rows.Any(r => r.Offers == null || r.Offers.Any(c => c.Key != c.Value.SupplierId))) return Results.BadRequest();
+        var state = input with { Revision = Guid.NewGuid() };
+        var json = JsonSerializer.Serialize(state, Json);
+        var count = await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE inventory_v6.matrix SET revision={state.Revision}, payload=CAST({json} AS jsonb) WHERE revision={input.Revision}");
+        return count == 1 ? Results.Ok(state.Revision) : Results.Conflict();
+    }
+    public static async Task<IResult> Place(PurchaseOrder[] orders, Inventory db)
+    {
+        if (orders.Length == 0 || orders.Any(o => o.Id == Guid.Empty || string.IsNullOrWhiteSpace(o.OrderNumber) || o.Lines == null || o.Lines.Count == 0)
+            || orders.Select(o => o.Id).Distinct().Count() != orders.Length || orders.Select(o => o.OrderNumber).Distinct().Count() != orders.Length) return Results.BadRequest();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlRawAsync("LOCK TABLE inventory_v6.\"Lines\" IN SHARE ROW EXCLUSIVE MODE");
+        await db.Database.ExecuteSqlRawAsync("LOCK TABLE inventory_v6.catalog IN SHARE MODE");
+        var catalog = await Catalog.Read(db);
+        var ids = new HashSet<Guid>();
+        foreach (var order in orders)
+        {
+            if (!catalog.Suppliers.Any(s => s.Name == order.SupplierName)) return Results.BadRequest();
+            if (await db.Lines.AnyAsync(x => x.OrderId == order.Id || x.Number == order.OrderNumber)) return Results.Conflict();
+            int position = 0;
+            foreach (var line in order.Lines)
+            {
+                var item = catalog.Materials.SingleOrDefault(m => m.Id == line.MaterialId && m.IsActive);
+                if (item == null || item.Name != line.MaterialName || item.Unit != line.Unit || line.Id == Guid.Empty || !ids.Add(line.Id) ||
+                    line.OrderedQty <= 0 || line.ReceivedQty != 0 || line.UnitPrice < 0 || (!string.IsNullOrEmpty(item.Shade) && item.Shade != line.Shade)) return Results.BadRequest();
+                if (await db.Lines.AnyAsync(x => x.Id == line.Id)) return Results.Conflict();
+                db.Lines.Add(new OrderRow { Id = line.Id, OrderId = order.Id, Number = order.OrderNumber, Position = position++, Supplier = order.SupplierName,
+                    MaterialId = item.Id, Material = item.Name, Shade = line.Shade ?? "", Unit = line.Unit, Ordered = line.OrderedQty, Price = line.UnitPrice });
+            }
+        }
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return Results.Ok();
+    }
+    public static async Task Check(HttpClient http, int pass)
+    {
+        var matrix = (await http.GetFromJsonAsync<MatrixState>("matrix"))!;
+        if (pass == 2)
+        {
+            if (matrix.Rows.Single().Offers.Values.Single() is not { Price: 35.5m, IsSelected: true }) throw new Exception("Matrix restart");
+            return;
+        }
+        var supplier = new SupplierColumn { Name = "Test A" };
+        var row = new PriceMatrixRow();
+        row.Offers[supplier.Id] = new SupplierOfferCell { SupplierId = supplier.Id, RowId = row.Id, Price = 35.5m, IsSelected = true };
+        matrix.Rows.Add(row);
+        matrix.Suppliers.Add(supplier);
+        (await http.PutAsJsonAsync("matrix", matrix)).EnsureSuccessStatusCode();
+        if ((await http.PutAsJsonAsync("matrix", matrix)).StatusCode != System.Net.HttpStatusCode.Conflict) throw new Exception("Matrix stale write");
+        if (pass != 3) return;
+        var catalog = (await http.GetFromJsonAsync<Catalog>("catalog"))!;
+        var group = new MaterialGroup { Name = "Test" };
+        var item = new MaterialItem { Name = "Test", GroupId = group.Id };
+        catalog.Groups.Add(group); catalog.Materials.Add(item);
+        catalog.Suppliers.Add(supplier); catalog.Suppliers.Add(new SupplierColumn { Name = "Test B" });
+        (await http.PutAsJsonAsync("catalog", catalog)).EnsureSuccessStatusCode();
+        PurchaseOrder Order(string name) => new() { SupplierName = name, OrderNumber = name, Lines = [new PurchaseOrderLine { MaterialName = item.Name, MaterialId = item.Id, OrderedQty = 10, UnitPrice = 35.5m }] };
+        var batch = new[] { Order("Test A"), Order("Test B") };
+        batch[1].Lines[0].OrderedQty = 0;
+        if ((await http.PostAsJsonAsync("orders", batch)).IsSuccessStatusCode || (await http.GetFromJsonAsync<OrderRow[]>("orders"))!.Length != 0) throw new Exception("Partial batch");
+        batch[1].Lines[0].OrderedQty = 10;
+        (await http.PostAsJsonAsync("orders", batch)).EnsureSuccessStatusCode();
+        if ((await http.PostAsJsonAsync("orders", batch)).StatusCode != System.Net.HttpStatusCode.Conflict) throw new Exception("Duplicate order");
+        foreach (var received in new[] { 0, 5 })
+        {
+            (await http.PostAsJsonAsync("receipts", new Receipt(Guid.NewGuid(), batch[0].Id, batch[0].Lines[0].Id, 5, received))).EnsureSuccessStatusCode();
+            var orders = (await http.GetFromJsonAsync<OrderRow[]>("orders"))!;
+            if (orders.Length != 2 || orders.Single(o => o.OrderId == batch[0].Id).Remaining != 5 - received || orders.Sum(o => o.Remaining) != 15 - received) throw new Exception("Outstanding quantity");
+        }
+        Console.WriteLine("Matrix revision, atomic orders, duplicate order and split receipt passed.");
     }
 }
