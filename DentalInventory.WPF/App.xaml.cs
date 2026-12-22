@@ -210,6 +210,8 @@ internal sealed class ServerReceiptWindow : Window
         done.Setters.Add(new Setter(TextBlock.ForegroundProperty, System.Windows.Media.Brushes.White));
         textStyle.Triggers.Add(done);
         rows.Columns.Add(new DataGridTextColumn { Header = "Status", Binding = new System.Windows.Data.Binding("ReceiptState"), ElementStyle = textStyle, MinWidth = 100 });
+        rows.AlternationCount = 2;
+        rows.AlternatingRowBackground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(232,241,250));
         rows.CanUserSortColumns = false;
         panel.Children.Add(rows); Content = panel;
         rows.SelectionChanged += (_, _) => { quantity.Clear(); post.IsEnabled = !busy && rows.SelectedItem is Line { Remaining: > 0 }; };
@@ -300,6 +302,10 @@ internal sealed class ServerReceiptWindow : Window
             {
                 warehouse.SelectedPage = page;
                 await dialog.Dispatcher.InvokeAsync(() => dialog.UpdateLayout(), DispatcherPriority.ApplicationIdle);
+                var grid = page.View.Children.OfType<DataGrid>().Single();
+                var expected = page == incoming ? TransactionType.Ulaz : TransactionType.Izlaz;
+                if (!grid.Items.Cast<StockTransaction>().Any() || grid.Items.Cast<StockTransaction>().Any(t => t.Tip != expected) ||
+                    grid.AlternationCount != 2 || Equals(grid.RowBackground, grid.AlternatingRowBackground)) throw new InvalidDataException("Warehouse rows");
                 if (!page.View.IsVisible || page.View.ActualHeight < 100) throw new InvalidDataException("Warehouse layout failed.");
             }
             dialog.Close();
@@ -387,7 +393,7 @@ internal sealed class PreviewStock(HttpClient client, ServerCatalog catalog) : I
             ledger.Add(row.Details != null ? System.Text.Json.JsonSerializer.Deserialize<StockTransaction>(row.Details)!
                 : new StockTransaction { Id = row.Id, Materijal = row.Material, Nijansa = row.Shade, Jedinica = row.Unit,
                     Tip = row.Delta < 0 ? TransactionType.Izlaz : TransactionType.Ulaz, Kolicina = Math.Abs(row.Delta),
-                    Cena = row.Value, Datum = row.Date, Dobavljac = line?.Supplier ?? "" });
+                    Cena = row.Value, CenaPoJedinici = row.Delta > 0 ? row.Value / row.Delta : 0, Datum = row.Date, Dobavljac = line?.Supplier ?? "" });
         }
     }
     public Task<IReadOnlyList<PurchaseOrder>> GetOrdersAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<PurchaseOrder>>(orders);
@@ -445,6 +451,7 @@ internal sealed class WarehousePage : TabViewModelBase
         var top = new StackPanel();
         top.Children.Add(new TextBlock { Text = incoming ? "Ručni prijem bez narudžbine" : "Evidencija potrošnje", FontWeight = FontWeights.Bold, FontSize = 19 });
         if (incoming) top.Children.Add(new TextBlock { Text = "Za prijem po narudžbini zatvorite ovaj prozor i izaberite stavku u tabeli narudžbina.", TextWrapping = TextWrapping.Wrap });
+        top.Children.Add(Summary());
         var fields = new WrapPanel();
         void Field(string name, Control control)
         {
@@ -458,20 +465,39 @@ internal sealed class WarehousePage : TabViewModelBase
         if (incoming) Field("Dobavljač", suppliers);
         Field("Količina", quantity);
         if (incoming) Field("Ukupna cena", cost);
+        if (!incoming) Field("Prosek • dana", period);
         Field("Napomena", note);
+        var clear = new Button { Content = "Svi materijali", Padding = new Thickness(10,5,10,5) };
+        clear.Click += (_, _) => { materials.SelectedIndex = -1; quantity.Clear(); note.Clear(); cost.Clear(); message.Text = ""; };
+        Field("", clear);
         var save = new Button { Content = incoming ? "Potvrdi prijem" : "Potvrdi trošenje", Padding = new Thickness(16,6,16,6),
             Background = System.Windows.Media.Brushes.SteelBlue, Foreground = System.Windows.Media.Brushes.White };
         Field("", save);
         top.Children.Add(fields);
         top.Children.Add(balance);
         top.Children.Add(message);
-        top.Children.Add(new TextBlock { Text = "Istorija prijema i trošenja", FontWeight = FontWeights.Bold, Margin = new Thickness(0,0,0,8) });
+        top.Children.Add(new TextBlock { Text = incoming ? "Istorija prijema" : "Istorija trošenja", FontWeight = FontWeights.Bold, Margin = new Thickness(0,0,0,8) });
         View.Children.Add(top);
-        foreach (var (title, path) in new[] { ("Datum","Datum"), ("Promena","Tip"), ("Materijal","Materijal"), ("Nijansa","Nijansa"), ("Količina","Kolicina"), ("JM","Jedinica"), ("Dobavljač","Dobavljac"), ("Ukupna cena","Cena"), ("Napomena","Napomena") })
-            history.Columns.Add(new DataGridTextColumn { Header = title, Binding = new System.Windows.Data.Binding(path), MinWidth = 80, Width = path is "Materijal" or "Napomena" ? new DataGridLength(1, DataGridLengthUnitType.Star) : DataGridLength.Auto });
+        var columns = new List<(string Title, string Path)> { ("Datum", "Datum"), ("Materijal", "Materijal"), ("Nijansa", "Nijansa"), (incoming ? "Primljeno" : "Potrošeno", "Kolicina"), ("JM", "Jedinica") };
+        if (incoming) columns.AddRange([("Dobavljač", "Dobavljac"), ("Jed. cena", "CenaPoJedinici"), ("Ukupna cena", "Cena")]);
+        columns.Add(("Napomena", "Napomena"));
+        var text = new Style(typeof(TextBlock));
+        text.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(10, 4, 10, 4)));
+        text.Setters.Add(new Setter(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center));
+        foreach (var (title, path) in columns)
+        {
+            var binding = new System.Windows.Data.Binding(path);
+            if (path == "Datum") binding.Converter = new LocalDate();
+            if (path == "Kolicina") binding.StringFormat = incoming ? "+0.####" : "−0.####";
+            if (path is "Cena" or "CenaPoJedinici") binding.StringFormat = "N2";
+            history.Columns.Add(new DataGridTextColumn { Header = title, Binding = binding, ElementStyle = text, MinWidth = 74,
+                Width = path is "Materijal" or "Napomena" ? new DataGridLength(1, DataGridLengthUnitType.Star) : DataGridLength.Auto });
+        }
         Grid.SetRow(history, 1);
         View.Children.Add(history);
-        materials.SelectionChanged += async (_, _) => await ShowBalance();
+        materials.SelectionChanged += async (_, _) => { message.Text = ""; await ShowBalance(); };
+        quantity.TextChanged += async (_, _) => await ShowBalance();
+        period.SelectionChanged += async (_, _) => await ShowBalance();
         save.Click += async (_, _) =>
         {
             if (stock.Busy || stock.Uncertain) return;
@@ -481,15 +507,71 @@ internal sealed class WarehousePage : TabViewModelBase
             finally { fields.IsEnabled = !stock.Uncertain; }
         };
     }
+    private readonly TextBlock[] values = Enumerable.Range(0, 4).Select(_ => new TextBlock { FontSize = 17, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap }).ToArray();
+    private readonly ComboBox period = new() { ItemsSource = new[] { 30, 60, 90 }, SelectedIndex = 0, MinWidth = 80 };
+    private FrameworkElement Summary()
+    {
+        var panel = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Columns = 4, Margin = new Thickness(0,12,0,4) };
+        string[] labels = incoming ? ["Trenutno stanje", "Poslednji prijem", "Poručeno • čekamo", "Nakon prijema"]
+            : ["Trenutno stanje", "Poslednja potrošnja", "Dnevni prosek", "Zaliha za približno"];
+        for (int i = 0; i < labels.Length; i++)
+        {
+            var content = new StackPanel();
+            content.Children.Add(new TextBlock { Text = labels[i], Margin = new Thickness(0,0,0,5) });
+            content.Children.Add(values[i]);
+            var card = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(12), Margin = new Thickness(0,0,10,0), Child = content };
+            card.SetResourceReference(Border.BackgroundProperty, "ThemeTableAlternateBrush");
+            panel.Children.Add(card);
+        }
+        return panel;
+    }
+    private sealed class LocalDate : System.Windows.Data.IValueConverter
+    {
+        public object Convert(object value, Type type, object parameter, System.Globalization.CultureInfo culture) =>
+            value is string raw && DateTime.TryParse(raw, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AllowWhiteSpaces, out var date)
+                ? date.ToString("dd.MM.yyyy. HH:mm") : value;
+        public object ConvertBack(object value, Type type, object parameter, System.Globalization.CultureInfo culture) => System.Windows.Data.Binding.DoNothing;
+    }
+    private static DateTime When(StockTransaction t) => DateTime.TryParse(t.Datum, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AllowWhiteSpaces, out var time) ? time : DateTime.MinValue;
     private async Task ShowBalance()
     {
-        balance.Text = materials.SelectedItem is MaterialItem m ? $"Na stanju: {await stock.GetStockOnHandAsync(m.Name, m.Shade ?? "")} {m.Unit}" : "Izaberite materijal.";
+        var item = materials.SelectedItem as MaterialItem;
+        var type = incoming ? TransactionType.Ulaz : TransactionType.Izlaz;
+        var data = (await stock.GetTransactionsAsync()).Where(t => t.Tip == type && (item == null ||
+            (t.Materijal == item.Name && t.Nijansa == (item.Shade ?? "") && t.Jedinica == item.Unit))).OrderByDescending(When).ToArray();
+        if (history.ItemsSource is not StockTransaction[] previous || !previous.SequenceEqual(data)) history.ItemsSource = data;
+        foreach (var text in values) text.Text = "—";
+        balance.Text = "Izaberite materijal za prikaz stanja i njegove istorije.";
+        if (item == null) return;
+        var amount = await stock.GetStockOnHandAsync(item.Name, item.Shade ?? "");
+        string Unit(decimal n) => $"{n:0.####} {item.Unit}";
+        values[0].Text = Unit(amount);
+        if (data.FirstOrDefault() is { } last) values[1].Text = Unit(last.Kolicina) + (When(last) == DateTime.MinValue ? "" : $"  •  {When(last):dd.MM.yyyy.}");
+        balance.Text = "";
+        var valid = Number(quantity.Text, out var n) && n > 0;
+        if (incoming)
+        {
+            var pending = (await stock.GetOrdersAsync()).Where(o => o.Status != "Zatvorena").SelectMany(o => o.Lines)
+                .Where(l => (l.MaterialId == item.Id || (l.MaterialId == Guid.Empty && l.MaterialName == item.Name)) && l.Shade == (item.Shade ?? "") && l.Unit == item.Unit).Sum(l => l.RemainingQty);
+            values[2].Text = Unit(pending);
+            if (valid && n <= decimal.MaxValue - Math.Max(0m, amount)) values[3].Text = Unit(amount + n);
+            return;
+        }
+        int days = period.SelectedItem is int selected ? selected : 30;
+        var from = DateTime.Today.AddDays(1 - days);
+        var used = data.Where(t => When(t) >= from && When(t) < DateTime.Today.AddDays(1)).ToArray();
+        var avg = used.Sum(t => t.Kolicina) / days;
+        values[2].Text = Unit(avg) + "/dan";
+        if (avg > 0 && used.Select(t => When(t).Date).Distinct().Count() >= 2)
+            values[3].Text = $"{Math.Max(0d, (double)amount / (double)avg):0.#} dana";
+        else balance.Text = "Premalo dana sa potrošnjom za procenu trajanja zalihe.";
+        if (valid && n > amount) balance.Text = "Nema dovoljno materijala na stanju.";
+        else if (valid && amount - n < item.MinStockLevel) balance.Text = "Posle trošenja zaliha će biti ispod minimuma.";
     }
     public override async Task RefreshAsync()
     {
         materials.ItemsSource = (await catalog.GetMaterialsAsync()).Where(m => m.IsActive).ToArray();
         suppliers.ItemsSource = await catalog.GetSuppliersAsync();
-        history.ItemsSource = (await stock.GetTransactionsAsync()).ToArray();
         message.Text = quantity.Text = note.Text = cost.Text = "";
         await ShowBalance();
     }
@@ -502,11 +584,10 @@ internal sealed class WarehousePage : TabViewModelBase
         decimal price = 0;
         if (incoming && (supplier == null || (!string.IsNullOrWhiteSpace(cost.Text) && !Number(cost.Text, out price))))
         { message.Text = "Izaberite dobavljača i proverite ukupnu cenu."; return; }
-        var tx = new StockTransaction { Tip = incoming ? TransactionType.Ulaz : TransactionType.Izlaz, Materijal = item.Name,
+        var tx = new StockTransaction { Datum = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fffffff"), Tip = incoming ? TransactionType.Ulaz : TransactionType.Izlaz, Materijal = item.Name,
             Nijansa = item.Shade ?? "", Jedinica = item.Unit, Kategorija = item.GroupName, Kolicina = qty,
             Dobavljac = incoming ? supplier!.Name : "", Cena = price, CenaPoJedinici = price / qty, Napomena = note.Text.Trim() };
         await stock.AddTransactionAsync(tx);
-        history.ItemsSource = (await stock.GetTransactionsAsync()).ToArray();
         quantity.Text = note.Text = cost.Text = "";
         await ShowBalance();
         message.Text = $"Sačuvano • {tx.Tip} • {item.DisplayName} • {qty} {item.Unit}";
