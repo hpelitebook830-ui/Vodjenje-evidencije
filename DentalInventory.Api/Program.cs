@@ -392,7 +392,7 @@ static class Demo
                 {
                     if (lines?.Length != 2 || lines[0].Material != "Рукавице" || lines[1].Material != "Četkice" || lines[0].Supplier != "Đorđe" || lines[0].Received != (pass == 1 ? 0 : 6)) throw new Exception("Restart mismatch");
                     if (pass == 1) (await http.PostAsJsonAsync("receipts", new Receipt(Guid.NewGuid(), lines[0].OrderId, lines[0].Id, 6, 0))).EnsureSuccessStatusCode();
-                    else if ((await http.GetFromJsonAsync<Movement[]>("movements"))?.Single().Delta != 6) throw new Exception("Lost receipt");
+                    else if ((await http.GetFromJsonAsync<Movement[]>("movements"))?.Single(m => m.LineId == lines[0].Id).Delta != 6) throw new Exception("Lost receipt");
                     return;
                 }
                 if (!persistent && lines?.Length != 2) throw new Exception("Demo import");
