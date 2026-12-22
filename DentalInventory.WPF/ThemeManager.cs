@@ -96,7 +96,7 @@ public sealed class ThemeManager
         _window.Resources["ThemeSelectedCellBorderBrush"] = Brush(_isDarkTheme ? "#65D995" : "#7FBF7F");
         _window.Resources["ThemeMatrixAlternateCellBrush"] = Brush(_isDarkTheme ? "#22334B" : "#F9F9F9");
         _window.Resources["ThemeMatrixCellBorderBrush"] = Brush(_isDarkTheme ? "#3C506B" : "#E0E0E0");
-        _window.Resources["ThemeTableAlternateBrush"] = Brush(_isDarkTheme ? "#1C3048" : "#EFF4FA");
+        _window.Resources["ThemeTableAlternateBrush"] = Brush(_isDarkTheme ? "#233B55" : "#E8F1FA");
         _window.Resources["ThemeGlassBorderBrush"] = Brush(_isDarkTheme ? "#587795" : "#B8CDE2");
         _window.Resources["GlassBlueBrush"] = GlassGradient(_isDarkTheme ? "#29435F" : "#F8FBFF", _isDarkTheme ? "#1C3048" : "#DFECFA");
         _window.Resources["GlassGreenBrush"] = GlassGradient(_isDarkTheme ? "#24483B" : "#F7FCF8", _isDarkTheme ? "#1A342C" : "#DDEFE3");
@@ -236,8 +236,10 @@ public sealed class ThemeManager
         {
             ApplyBrush(dataGrid, Control.BackgroundProperty, snapshot.BackgroundLocal, snapshot.BackgroundBrush, ThemeBackground);
             ApplyBrush(dataGrid, Control.ForegroundProperty, snapshot.ForegroundLocal, snapshot.ForegroundBrush, ThemeForeground);
-            ApplyBrush(dataGrid, DataGrid.RowBackgroundProperty, snapshot.RowBackgroundLocal, snapshot.RowBackgroundBrush, ThemeBackground);
-            ApplyBrush(dataGrid, DataGrid.AlternatingRowBackgroundProperty, snapshot.AlternatingRowBackgroundLocal, snapshot.AlternatingRowBackgroundBrush, ThemeBackground);
+            // Keep stripes on the row layer so selection and cell highlights retain priority.
+            dataGrid.AlternationCount = 2;
+            dataGrid.SetResourceReference(DataGrid.RowBackgroundProperty, "ThemeSurfaceBrush");
+            dataGrid.SetResourceReference(DataGrid.AlternatingRowBackgroundProperty, "ThemeTableAlternateBrush");
             ApplyBrush(dataGrid, DataGrid.HorizontalGridLinesBrushProperty, snapshot.HorizontalGridLinesLocal, snapshot.HorizontalGridLinesBrush, ThemeBorder);
             ApplyBrush(dataGrid, DataGrid.VerticalGridLinesBrushProperty, snapshot.VerticalGridLinesLocal, snapshot.VerticalGridLinesBrush, ThemeBorder);
         }
