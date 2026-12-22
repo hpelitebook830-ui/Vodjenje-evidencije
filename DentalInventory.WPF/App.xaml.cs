@@ -299,6 +299,7 @@ internal sealed class ServerReceiptWindow : Window
             if (await stock.GetStockOnHandAsync("Četkice") != 4 || await stock.GetStockOnHandAsync("Рукавице", (await stock.GetTransactionsAsync()).First(t => t.Materijal == "Рукавице").Nijansa) != 6)
                 throw new InvalidDataException("Unexpected ledger balance.");
             if (purchasing.Pages.Count != 4) throw new InvalidDataException("Procurement navigation");
+            main.SelectedTab = purchasing;
             purchasing.SelectedPage = basket;
             await dialog.Dispatcher.InvokeAsync(() => dialog.UpdateLayout(), DispatcherPriority.ApplicationIdle);
             if (!editor.IsVisible) throw new InvalidDataException("Missing basket");
@@ -308,7 +309,8 @@ internal sealed class ServerReceiptWindow : Window
                 purchasing.SelectedPage = page;
                 if (page == incoming)
                 {
-                    if (incoming.OrderCount == 0) throw new InvalidDataException("Missing order overview");
+                    await dialog.Dispatcher.InvokeAsync(() => dialog.UpdateLayout(), DispatcherPriority.ApplicationIdle);
+                    if (!incoming.View.Children.OfType<DockPanel>().Single().IsVisible || incoming.OrderCount == 0) throw new InvalidDataException("Missing order overview");
                     incoming.Manual(true);
                 }
                 await dialog.Dispatcher.InvokeAsync(() => dialog.UpdateLayout(), DispatcherPriority.ApplicationIdle);
