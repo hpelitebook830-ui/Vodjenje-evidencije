@@ -32,17 +32,17 @@ public partial class App : System.Windows.Application
 
         try
         {
-            if (e.Args.Contains("--catalog-check"))
+            if (e.Args.Contains("--catalog-check") || (e.Args.Contains("--server-receipts") && Environment.GetEnvironmentVariable("INVENTORY_CATALOG") == "1"))
             {
                 ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 try
                 {
                     using var http = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:5179/") };
                     http.DefaultRequestHeaders.Authorization = new("Bearer", Environment.GetEnvironmentVariable("INVENTORY_TOKEN"));
-                    await ServerReceiptWindow.OpenCatalog(http, null);
+                    await ServerReceiptWindow.OpenCatalog(http, e.Args.Contains("--catalog-check"));
                     Shutdown(0);
                 }
-                catch (Exception ex) { Console.Error.WriteLine(ex); Shutdown(2); }
+                catch (Exception ex) { Console.Error.WriteLine(ex); if (!e.Args.Contains("--catalog-check")) MessageBox.Show(ex.Message, "DentalInventory"); Shutdown(2); }
                 return;
             }
             if (e.Args.Contains("--server-receipts"))
@@ -170,7 +170,7 @@ internal sealed class ServerReceiptWindow : Window
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,10,0,0) };
     private bool busy;
 
-    public ServerReceiptWindow(bool onlyOrders = false)
+    public ServerReceiptWindow()
     {
         var token = Environment.GetEnvironmentVariable("INVENTORY_TOKEN");
         if (string.IsNullOrWhiteSpace(token)) throw new InvalidOperationException("Nije podešen INVENTORY_TOKEN za probni server.");
@@ -180,22 +180,6 @@ internal sealed class ServerReceiptWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         var panel = new DockPanel { Margin = new Thickness(20) };
         var title = new TextBlock { Text = "Prijem robe · lokalni server · izmene se čuvaju u PostgreSQL bazi", FontSize = 17, Margin = new Thickness(0,0,0,15), TextWrapping = TextWrapping.Wrap };
-        if (!onlyOrders && Environment.GetEnvironmentVariable("INVENTORY_CATALOG") == "1")
-        {
-            var catalog = new Button { Content = "Pregled stanja • Nabavka • Magacin • Katalog materijala i dobavljača", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12), Padding = new Thickness(16, 8, 16, 8) };
-            DockPanel.SetDock(catalog, Dock.Top);
-            panel.Children.Add(catalog);
-            catalog.Click += async (_, _) =>
-            {
-                if (busy) return;
-                catalog.IsEnabled = false;
-                busy = true;
-                post.IsEnabled = false;
-                try { await OpenCatalog(client, this); busy = false; await Execute(false); }
-                catch (Exception ex) { MessageBox.Show(this, "Prozor nije otvoren. " + ex.Message, "Probna baza", MessageBoxButton.OK, MessageBoxImage.Warning); }
-                finally { busy = false; catalog.IsEnabled = true; post.IsEnabled = rows.SelectedItem is Line { Remaining: > 0 }; }
-            };
-        }
         DockPanel.SetDock(title, Dock.Top); panel.Children.Add(title);
         DockPanel.SetDock(status, Dock.Bottom); panel.Children.Add(status);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0,12,0,0) };
@@ -222,10 +206,10 @@ internal sealed class ServerReceiptWindow : Window
         Closed += (_, _) => client.Dispose();
     }
 
-    internal static async Task OpenCatalog(HttpClient http, Window? owner)
+    internal static async Task OpenCatalog(HttpClient http, bool check)
     {
         var catalog = await ServerCatalog.OpenAsync(http);
-        if (owner != null && !owner.IsVisible) return;
+
         // Other ViewModels are constructed by the shared window. Keep their local
         // services away from both the live 5.3 folder and the executable folder.
         var sandbox = Directory.CreateTempSubdirectory("DentalInventory-Catalog-").FullName;
@@ -256,7 +240,13 @@ internal sealed class ServerReceiptWindow : Window
             var section = (MainSectionViewModel)main.Tabs.Single();
             var incoming = new WarehousePage(catalog, stock, true);
             var outgoing = new WarehousePage(catalog, stock, false);
-            var warehouse = new MainSectionViewModel("📦 Magacin", incoming, outgoing);
+            purchasing.Title = "🛒 Nabavka i magacin";
+            purchasing.Pages.Add(incoming);
+            purchasing.Pages.Add(outgoing);
+            var matrix = purchasing.Pages.OfType<MatricaCenaViewModel>().Single();
+            var editor = new BasketEditor(basket, matrix);
+            dialog.Resources["PreviewBasket"] = editor;
+            incoming.UpdateCount();
             var presenter = new FrameworkElementFactory(typeof(ContentControl));
             presenter.SetBinding(ContentControl.ContentProperty, new System.Windows.Data.Binding(nameof(WarehousePage.View)));
             presenter.SetValue(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch);
@@ -264,18 +254,27 @@ internal sealed class ServerReceiptWindow : Window
             dialog.Resources[new DataTemplateKey(typeof(WarehousePage))] = new DataTemplate(typeof(WarehousePage)) { VisualTree = presenter };
             main.Tabs.Insert(0, overviewSection);
             main.Tabs.Insert(1, purchasing);
-            main.Tabs.Insert(2, warehouse);
+
             basket.SubmitBatchAsync = async batch =>
             {
                 dialog.IsEnabled = false;
-                try { await stock.Place(batch); }
+                try
+                {
+                    editor.ValidateDraft();
+                    await stock.Place(batch);
+                    _ = dialog.Dispatcher.InvokeAsync(() =>
+                    {
+                        incoming.ShowOrders(batch.Select(order => order.Id));
+                        purchasing.SelectedPage = incoming;
+                    });
+                }
                 finally { dialog.IsEnabled = true; }
             };
             dialog.Closing += (_, e) => { if (stock.Busy || pricing.Busy || !dialog.IsEnabled) e.Cancel = true; };
-            if (owner != null)
+            if (!check)
             {
-                if (!owner.IsVisible) return;
-                dialog.Owner = owner;
+                main.SelectedTab = overviewSection;
+                System.Windows.Application.Current.MainWindow = dialog;
                 dialog.ShowDialog();
                 return;
             }
@@ -299,10 +298,19 @@ internal sealed class ServerReceiptWindow : Window
             await dialog.Dispatcher.InvokeAsync(() => dialog.UpdateLayout(), DispatcherPriority.ApplicationIdle);
             if (await stock.GetStockOnHandAsync("Četkice") != 4 || await stock.GetStockOnHandAsync("Рукавице", (await stock.GetTransactionsAsync()).First(t => t.Materijal == "Рукавице").Nijansa) != 6)
                 throw new InvalidDataException("Unexpected ledger balance.");
-            main.SelectedTab = warehouse;
+            if (purchasing.Pages.Count != 4) throw new InvalidDataException("Procurement navigation");
+            purchasing.SelectedPage = basket;
+            await dialog.Dispatcher.InvokeAsync(() => dialog.UpdateLayout(), DispatcherPriority.ApplicationIdle);
+            if (!editor.IsVisible) throw new InvalidDataException("Missing basket");
+            editor.CheckRows();
             foreach (var page in new[] { incoming, outgoing })
             {
-                warehouse.SelectedPage = page;
+                purchasing.SelectedPage = page;
+                if (page == incoming)
+                {
+                    if (incoming.OrderCount == 0) throw new InvalidDataException("Missing order overview");
+                    incoming.Manual(true);
+                }
                 await dialog.Dispatcher.InvokeAsync(() => dialog.UpdateLayout(), DispatcherPriority.ApplicationIdle);
                 var grid = page.View.Children.OfType<DataGrid>().Single();
                 var expected = page == incoming ? TransactionType.Ulaz : TransactionType.Izlaz;
@@ -372,6 +380,27 @@ internal sealed class PreviewStock(HttpClient client, ServerCatalog catalog) : I
     private readonly List<PurchaseOrder> orders = new();
     public bool Busy { get; private set; }
     public bool Uncertain { get; private set; }
+
+    public IReadOnlyList<PurchaseOrder> Orders => orders;
+    public async Task Receive(PurchaseOrder order, PurchaseOrderLine line, decimal amount)
+    {
+        if (Busy || Uncertain || amount <= 0 || amount > line.RemainingQty) throw new InvalidOperationException("Proverite količinu i osvežite podatke.");
+        Busy = true;
+        try
+        {
+            using var result = await client.PostAsJsonAsync("receipts", new { RequestId = Guid.NewGuid(), OrderId = order.Id, LineId = line.Id, Quantity = amount, ExpectedReceived = line.ReceivedQty });
+            if (result.StatusCode == System.Net.HttpStatusCode.Conflict || result.StatusCode == System.Net.HttpStatusCode.BadRequest)
+            {
+                await Load();
+                throw new InvalidOperationException("Prijem odbijen. Proverite preostalu količinu.");
+            }
+            result.EnsureSuccessStatusCode();
+            await Load();
+        }
+        catch (InvalidOperationException) { throw; }
+        catch { Uncertain = true; throw new InvalidOperationException("Proverite prijem nakon ponovnog pokretanja pre novog unosa."); }
+        finally { Busy = false; }
+    }
 
     public async Task Place(IReadOnlyList<PurchaseOrder> batch)
     {
@@ -465,6 +494,89 @@ internal sealed class WarehousePage : TabViewModelBase
     private readonly ServerCatalog catalog;
     private readonly PreviewStock stock;
     private readonly bool incoming;
+    private readonly DockPanel orderPanel = new();
+    private readonly TextBlock notice = SupplyUi.Label("", true);
+    private HashSet<Guid> recent = new();
+    private int filter = 3;
+    private static readonly string[] States = ["Čekamo isporuku", "Delimično primljeno", "Kompletno primljeno", "Sve porudžbine"];
+    private static int StateOf(PurchaseOrder order) => order.Lines.All(l => l.RemainingQty <= 0) ? 2 : order.Lines.Any(l => l.ReceivedQty > 0) ? 1 : 0;
+    internal int OrderCount => stock.Orders.Count;
+    internal void UpdateCount() => Title = $"Prijem robe  ({stock.Orders.Count(o => StateOf(o) != 2)})";
+    internal void Manual(bool enabled)
+    {
+        foreach (UIElement child in View.Children)
+            child.Visibility = (child == orderPanel) == enabled ? Visibility.Collapsed : Visibility.Visible;
+    }
+    internal void ShowOrders(IEnumerable<Guid> ids)
+    {
+        filter = 3;
+        recent = ids.ToHashSet();
+        notice.Text = recent.Count == 0 ? "" : $"Kreirano porudžbina • {recent.Count}. Zalihe se ažuriraju pri prijemu.";
+        Manual(false);
+        RenderOrders();
+    }
+    private void RenderOrders()
+    {
+        UpdateCount();
+        orderPanel.Children.Clear();
+        var menu = new WrapPanel();
+        DockPanel.SetDock(menu, Dock.Top);
+        orderPanel.Children.Add(menu);
+        foreach (int index in Enumerable.Range(0, States.Length))
+        {
+            var count = stock.Orders.Count(order => index == 3 || StateOf(order) == index);
+            var button = SupplyUi.Action($"{(filter == index ? "✓ " : "")}{States[index]} · {count}");
+            button.Click += (_, _) => { filter = index; notice.Text = ""; RenderOrders(); };
+            menu.Children.Add(button);
+        }
+        var manual = SupplyUi.Action("+ Ručni prijem i istorija");
+        manual.Click += async (_, _) => { Manual(true); await ShowBalance(); };
+        menu.Children.Add(manual);
+        DockPanel.SetDock(notice, Dock.Top);
+        orderPanel.Children.Add(notice);
+        var list = new StackPanel();
+        orderPanel.Children.Add(SupplyUi.Scroll(list));
+        var groups = stock.Orders.Where(order => filter == 3 || StateOf(order) == filter)
+            .OrderByDescending(order => recent.Contains(order.Id)).ThenByDescending(order => order.OrderNumber).GroupBy(order => order.SupplierName);
+        int color = 0;
+        foreach (var group in groups)
+        {
+            var panel = SupplyUi.Supplier(list, SupplyUi.Label($"{group.Key}   •   Porudžbine ({group.Count()})   •   {group.SelectMany(o => o.Lines).Sum(l => l.UnitPrice * l.OrderedQty):N2} din", true), color++);
+            foreach (var order in group)
+            {
+                var date = order.OrderNumber.Split('-');
+                string day = date.Length > 1 && DateTime.TryParseExact(date[1], "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsed) ? parsed.ToString("dd.MM.yyyy.") + "   •   " : "";
+                var lines = new StackPanel();
+                panel.Children.Add(new Expander { IsExpanded = StateOf(order) != 2, Header = SupplyUi.Label($"{day}{order.OrderNumber}   •   {States[StateOf(order)]}   •   {order.Lines.Sum(l => l.OrderedQty * l.UnitPrice):N2} din", true), Content = lines });
+                SupplyUi.Row(lines, new[] { "Materijal / nijansa", "Naručeno", "Primljeno", "Preostalo", "Cena (din)", "Stiglo", "Prijem" }.Select(s => SupplyUi.Label(s,true)).ToArray());
+                foreach (var line in order.Lines)
+                {
+                    var amount = SupplyUi.Input("");
+                    var save = SupplyUi.Action("Potvrdi");
+                    amount.IsEnabled = save.IsEnabled = line.RemainingQty > 0 && !stock.Uncertain;
+                    save.Click += async (_, _) =>
+                    {
+                        if (!Number(amount.Text, out var qty) || qty <= 0 || qty > line.RemainingQty)
+                        { notice.Text = $"Unesite pozitivnu količinu do {line.RemainingQty} {line.Unit}."; amount.Focus(); return; }
+                        var owner = Window.GetWindow(View);
+                        if (MessageBox.Show(owner, $"Primiti {qty} {line.Unit} • {line.MaterialName} {line.Shade} • {order.SupplierName} • {order.OrderNumber}?", "Prijem robe", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                        owner.IsEnabled = false;
+                        try
+                        {
+                            await stock.Receive(order, line, qty);
+                            notice.Text = $"Primljeno {qty} {line.Unit} • {line.MaterialName}. Preostalo {line.RemainingQty - qty} {line.Unit}.";
+                            if (filter != 3) filter = StateOf(stock.Orders.Single(o => o.Id == order.Id));
+                            await ShowBalance();
+                        }
+                        catch (Exception ex) { notice.Text = ex.Message; }
+                        finally { owner.IsEnabled = true; RenderOrders(); }
+                    };
+                    SupplyUi.Row(lines, SupplyUi.Label($"{line.MaterialName} {line.Shade} ({line.Unit})"), SupplyUi.Label($"{line.OrderedQty:0.####}"), SupplyUi.Label($"{line.ReceivedQty:0.####}"), SupplyUi.Label($"{line.RemainingQty:0.####}",true), SupplyUi.Label($"{line.UnitPrice:N2}"), amount, save);
+                }
+            }
+        }
+        if (color == 0) list.Children.Add(SupplyUi.Label("Nema porudžbina za izabrani filter."));
+    }
     public WarehousePage(ServerCatalog catalog, PreviewStock stock, bool incoming)
     {
         this.catalog = catalog;
@@ -477,18 +589,9 @@ internal sealed class WarehousePage : TabViewModelBase
         top.Children.Add(new TextBlock { Text = incoming ? "Ručni prijem bez narudžbine" : "Evidencija potrošnje", FontWeight = FontWeights.Bold, FontSize = 19 });
         if (incoming)
         {
-            var receive = new Button { Content = "Prijem po narudžbini", HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(12,6,12,6) };
-            top.Children.Add(receive);
-            receive.Click += async (_, _) =>
-            {
-                if (stock.Busy || stock.Uncertain) return;
-                var parent = Window.GetWindow(View);
-                new ServerReceiptWindow(true) { Owner = parent }.ShowDialog();
-                parent.IsEnabled = false;
-                try { await stock.Load(); await ShowBalance(); }
-                catch (Exception ex) { message.Text = "Ponovo otvorite magacin. " + ex.Message; }
-                finally { parent.IsEnabled = true; }
-            };
+            var back = SupplyUi.Action("‹ Pregled porudžbina");
+            back.Click += (_, _) => ShowOrders([]);
+            top.Children.Insert(0, back);
         }
         top.Children.Add(context);
         top.Children.Add(Summary());
@@ -539,6 +642,12 @@ internal sealed class WarehousePage : TabViewModelBase
         }
         Grid.SetRow(history, 1);
         View.Children.Add(history);
+        if (incoming)
+        {
+            Grid.SetRowSpan(orderPanel, 2);
+            View.Children.Add(orderPanel);
+            ShowOrders([]);
+        }
         history.SelectionChanged += async (_, _) => { if (materials.SelectedItem == null) await ShowBalance(); };
         materials.SelectionChanged += async (_, _) => { message.Text = ""; await ShowBalance(); };
         quantity.TextChanged += async (_, _) => await ShowBalance();
@@ -644,6 +753,7 @@ internal sealed class WarehousePage : TabViewModelBase
     }
     public override async Task RefreshAsync()
     {
+        if (incoming) RenderOrders();
         history.UnselectAll();
         materials.ItemsSource = (await catalog.GetMaterialsAsync()).Where(m => m.IsActive).ToArray();
         suppliers.ItemsSource = await catalog.GetSuppliersAsync();
@@ -715,5 +825,151 @@ internal sealed class ServerMatrix : IPriceMatrixService
             finally { writer.Release(); }
         }
         finally { pending--; }
+    }
+}
+internal static class SupplyUi
+{
+    private static readonly string[] Colors = ["#25549FE0", "#278477D9", "#29DE993C", "#223BB58C", "#26DB729D", "#2588AE42"];
+    public static Button Action(string label) => new() { Content = label, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(10,5,10,5), Margin = new Thickness(2,3,6,3) };
+    public static TextBlock Label(string text, bool bold = false)
+    {
+        var label = new TextBlock { Text = text, Margin = new Thickness(6,5,6,5), VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal };
+        label.SetResourceReference(TextBlock.ForegroundProperty, "ThemeTextBrush");
+        return label;
+    }
+    public static StackPanel Supplier(StackPanel host, TextBlock header, int index)
+    {
+        var body = new StackPanel();
+        var tint = (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString(Colors[index % Colors.Length])!;
+        host.Children.Add(new Border { CornerRadius = new CornerRadius(11), Margin = new Thickness(0,4,0,8), Background = tint, Padding = new Thickness(8),
+            Child = new Expander { Header = header, IsExpanded = true, Content = body } });
+        return body;
+    }
+    public static void Row(StackPanel host, params FrameworkElement[] cells)
+    {
+        var grid = new Grid { MinWidth = 715, Margin = new Thickness(0,1,0,1), Background = host.Children.Count % 2 == 0 ?
+            new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(23,104,135,172)) : System.Windows.Media.Brushes.Transparent };
+        for (int i = 0; i < cells.Length; i++)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(i == 0 ? 2.2 : 1, GridUnitType.Star) });
+            Grid.SetColumn(cells[i], i);
+            grid.Children.Add(cells[i]);
+        }
+        host.Children.Add(grid);
+    }
+    public static TextBox Input(string value)
+    {
+        var field = new TextBox { Text = value, Margin = new Thickness(4), Padding = new Thickness(6,4,6,4), VerticalContentAlignment = VerticalAlignment.Center,
+            BorderBrush = System.Windows.Media.Brushes.SteelBlue, Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(28,88,170,243)) };
+        field.GotKeyboardFocus += (_, _) => field.SelectAll();
+        field.PreviewMouseLeftButtonDown += (_, e) => { if (!field.IsKeyboardFocusWithin) { e.Handled = true; field.Focus(); } };
+        field.PreviewKeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) { e.Handled = true; field.MoveFocus(new System.Windows.Input.TraversalRequest(System.Windows.Input.FocusNavigationDirection.Next)); } };
+        return field;
+    }
+    public static ScrollViewer Scroll(StackPanel list) => new() { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
+}
+
+internal sealed class BasketEditor : DockPanel
+{
+    private readonly NabavkaViewModel basket;
+    private readonly MatricaCenaViewModel matrix;
+    private readonly StackPanel list = new();
+    private readonly TextBlock total = SupplyUi.Label("", true);
+    private readonly Dictionary<StockTransaction, (string Qty, string Price)> invalid = new();
+    private static bool Parse(string text, out decimal n) => decimal.TryParse(text.Trim().Replace(',', '.'), System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out n) && n >= 0 && n <= 1_000_000_000m;
+    public BasketEditor(NabavkaViewModel basket, MatricaCenaViewModel matrix)
+    {
+        this.basket = basket;
+        this.matrix = matrix;
+        SetDock(total, Dock.Top);
+        Children.Add(total);
+        Children.Add(SupplyUi.Scroll(list));
+        basket.Basket.CollectionChanged += (_, _) => Render();
+
+        Loaded += (_, _) => Render();
+        Render();
+    }
+    internal void CheckRows()
+    {
+        var draft = new StockTransaction { Dobavljac = "Test", Materijal = "Проба", Kolicina = 2, CenaPoJedinici = 3 };
+        basket.Basket.Add(new BasketItem { Draft = draft });
+        var group = (StackPanel)((Expander)((Border)list.Children[0]).Child).Content;
+        var fields = ((Grid)group.Children[1]).Children.OfType<TextBox>().ToArray();
+        fields[0].Text = "10";
+        fields[1].Text = "12,50";
+        if (draft.Cena != 125m || draft.CenaPoJedinici != 12.5m) throw new InvalidDataException("Inline price edit");
+        fields[0].Text = "-1";
+        if (invalid.Count != 1) throw new InvalidDataException("Quantity validation");
+        basket.Basket.Clear();
+    }
+    public void ValidateDraft()
+    {
+        if (invalid.Count != 0) throw new InvalidOperationException("Proverite označena polja količine i cene.");
+    }
+    private void Render()
+    {
+        list.Children.Clear();
+        foreach (var draft in invalid.Keys.Where(d => !basket.Basket.Any(b => ReferenceEquals(b.Draft, d))).ToArray()) invalid.Remove(draft);
+        total.Text = basket.Basket.Count == 0 ? "Izaberite ponude u Poređenju cena ili dodajte stavku iznad." : "";
+        int index = 0;
+        foreach (var group in basket.Basket.GroupBy(b => b.Draft.Dobavljac))
+        {
+            var header = SupplyUi.Label("",true);
+            var panel = SupplyUi.Supplier(list,header,index++);
+            SupplyUi.Row(panel, new[] { "Materijal / nijansa", "Količina", "Cena (din)", "Iznos (din)", "Matrica", "Ukloni" }.Select(s => SupplyUi.Label(s,true)).ToArray());
+            foreach (var item in group)
+            {
+                var d = item.Draft;
+                var bad = invalid.TryGetValue(d, out var raw);
+                var qty = SupplyUi.Input(bad ? raw.Qty : d.Kolicina.ToString());
+                var price = SupplyUi.Input(bad ? raw.Price : d.CenaPoJedinici.ToString());
+                var sum = SupplyUi.Label("");
+                var remove = SupplyUi.Action("✕");
+                remove.Command = basket.UkloniStavkuCommand;
+                remove.CommandParameter = item;
+                var sync = SupplyUi.Action("Sačuvaj");
+                sync.ToolTip = "Upiši cenu u odgovarajuću ponudu u matrici";
+                CenaCelija? Offer()
+                {
+                    var supplier = matrix.Suppliers.Where(s => s.Name == d.Dobavljac).ToArray();
+                    if (supplier.Length != 1) return null;
+                    var offers = matrix.Redovi.Where(r => r.Materijal?.Id == item.MaterialId && (r.SelektovanaNijansa?.Name ?? r.Materijal?.Shade ?? "") == (d.Nijansa ?? ""))
+                        .SelectMany(r => r.Celije).Where(c => c.SupplierId == supplier[0].Supplier.Id).ToArray();
+                    return offers.Length == 1 ? offers[0] : null;
+                }
+                void Update()
+                {
+                    bool q = Parse(qty.Text, out var amount) && amount > 0;
+                    bool c = Parse(price.Text, out var unit);
+                    qty.BorderBrush = q ? System.Windows.Media.Brushes.SteelBlue : System.Windows.Media.Brushes.IndianRed;
+                    price.BorderBrush = c ? System.Windows.Media.Brushes.SteelBlue : System.Windows.Media.Brushes.IndianRed;
+                    if (q && c)
+                    {
+                        invalid.Remove(d);
+                        d.Kolicina = amount;
+                        d.CenaPoJedinici = unit;
+                        d.Cena = amount * unit;
+                        sum.Text = d.Cena.ToString("N2");
+                    }
+                    else { invalid[d] = (qty.Text, price.Text); sum.Text = "—"; }
+                    sync.IsEnabled = c && unit > 0 && Offer() is { } offer && offer.Cena != unit;
+                    var subtotal = group.Any(b => invalid.ContainsKey(b.Draft)) ? "—" : $"{group.Sum(b => b.Draft.Kolicina * b.Draft.CenaPoJedinici):N2} din";
+                    header.Text = $"{group.Key}   •   Stavke ({group.Count()})   •   {subtotal}";
+                    total.Text = invalid.Count == 0 ? $"Ukupno za sve dobavljače   •   {basket.Basket.Sum(b => b.Draft.Kolicina * b.Draft.CenaPoJedinici):N2} din" : "Unesite pozitivne količine i ispravne cene.";
+                }
+                sync.Click += (_, _) =>
+                {
+                    if (Offer() is { } cell && Parse(price.Text, out var unit) && unit > 0 &&
+                        MessageBox.Show(Window.GetWindow(this), $"Upisati {unit} din u matricu za {d.Materijal} {d.Nijansa} • {d.Dobavljac}?", "Cena dobavljača", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+                    { cell.Cena = unit; Update(); }
+                };
+                qty.TextChanged += (_, _) => Update();
+                price.TextChanged += (_, _) => Update();
+                sync.IsTabStop = remove.IsTabStop = false;
+                SupplyUi.Row(panel, SupplyUi.Label($"{d.Materijal} {d.Nijansa} ({d.Jedinica})"), qty, price, sum, sync, remove);
+                Update();
+            }
+        }
     }
 }
