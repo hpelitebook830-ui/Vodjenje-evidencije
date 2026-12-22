@@ -595,7 +595,7 @@ internal sealed class WarehousePage : TabViewModelBase
             if (valid && n <= decimal.MaxValue - Math.Max(0m, amount)) values[3].Text = Unit(amount + n);
             return;
         }
-        int days = period.SelectedItem is int selected ? selected : 30;
+        int days = period.SelectedItem is int selectedDays ? selectedDays : 30;
         var from = DateTime.Today.AddDays(1 - days);
         var used = data.Where(t => When(t) >= from && When(t) < DateTime.Today.AddDays(1)).ToArray();
         var avg = used.Sum(t => t.Kolicina) / days;
