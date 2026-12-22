@@ -287,6 +287,9 @@ public partial class NabavkaViewModel : TabViewModelBase
         SelectedShade = null;
     }
 
+    // Server previews submit the entire basket in one database transaction.
+    public Func<IReadOnlyList<PurchaseOrder>, Task>? SubmitBatchAsync { get; set; }
+
     [RelayCommand]
     private async Task SacuvajKorpuAsync()
     {
@@ -310,6 +313,7 @@ public partial class NabavkaViewModel : TabViewModelBase
             return;
         }
         var grouped = Basket.GroupBy(b => b.Draft.Dobavljac).ToList();
+        var batch = new List<PurchaseOrder>();
         foreach (var group in grouped)
         {
             var order = new PurchaseOrder
@@ -330,7 +334,16 @@ public partial class NabavkaViewModel : TabViewModelBase
                     ExpiryDate = b.Draft.RokTrajanja
                 }).ToList()
             };
-            await _orders.AddOrderAsync(order);
+            batch.Add(order);
+        }
+        if (SubmitBatchAsync is null)
+        {
+            foreach (var order in batch) await _orders.AddOrderAsync(order);
+        }
+        else
+        {
+            try { await SubmitBatchAsync(batch); }
+            catch (Exception ex) { StatusMessage = ex.Message; return; }
         }
 
         StatusMessage = $"✅ Kreirano {grouped.Count} narudžbina sa {Basket.Count} stavki. Zalihe će se promeniti tek pri prijemu robe.";
