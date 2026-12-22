@@ -30,12 +30,14 @@ using (var scope = app.Services.CreateScope())
     {
         if (db.Database.GetDbConnection().Database != "inventory_test") throw new InvalidOperationException();
         await db.Database.EnsureCreatedAsync();
+        await Warehouse.Upgrade(db);
         await Checks.Run(db);
         return;
     }
     if (args is ["--import", var directory])
     {
         await db.Database.EnsureCreatedAsync();
+        await Warehouse.Upgrade(db);
         await Operations.Import(db, directory);
         Console.WriteLine("Verified import complete. Source unchanged.");
         return;
@@ -44,7 +46,7 @@ using (var scope = app.Services.CreateScope())
 }
 var token = Environment.GetEnvironmentVariable("INVENTORY_TOKEN");
 if (string.IsNullOrWhiteSpace(token) || token.Length < 32) throw new InvalidOperationException("Set INVENTORY_TOKEN (32+ random characters).");
-using (var scope = app.Services.CreateScope()) await Catalog.Initialize(scope.ServiceProvider.GetRequiredService<Inventory>());
+using (var scope = app.Services.CreateScope()) { var store = scope.ServiceProvider.GetRequiredService<Inventory>(); await Warehouse.Upgrade(store); await Catalog.Initialize(store); }
 Routes.Configure(app, token);
 Catalog.Map(app);
 app.Run("http://127.0.0.1:5179");
@@ -108,6 +110,7 @@ class OrderRow
 }
 class Movement
 {
+    public string? Details { get; set; }
     public Guid Id { get; set; }
     public Guid? LineId { get; set; }
     public decimal? ExpectedReceived { get; set; }
@@ -169,7 +172,7 @@ static class Operations
             {
                 var x = item.Deserialize<StockTransaction>(options)!;
                 if (item.GetProperty("id").GetGuid() == Guid.Empty || !Enum.IsDefined(x.Tip) || !item.TryGetProperty("tip", out _) || !item.TryGetProperty("kolicina", out _)) throw new InvalidDataException(file);
-                db.Movements.Add(new Movement { Id = x.Id, Material = x.Materijal, Shade = x.Nijansa, Unit = x.Jedinica, Delta = x.EfekatNaStanje, Value = x.Cena, Date = x.Datum });
+                db.Movements.Add(new Movement { Details = JsonSerializer.Serialize(x), Id = x.Id, Material = x.Materijal, Shade = x.Nijansa, Unit = x.Jedinica, Delta = x.EfekatNaStanje, Value = x.Cena, Date = x.Datum });
             }
             if (file == files[1]) foreach (var item in root.EnumerateArray())
             {
@@ -315,6 +318,7 @@ static class Demo
             await using (var db = new Inventory(new DbContextOptionsBuilder<Inventory>().UseNpgsql(cs).Options))
             {
                 await db.Database.EnsureCreatedAsync();
+        await Warehouse.Upgrade(db);
                 if (!persistent) await Operations.Import(db, root);
                 else
                 {
@@ -559,6 +563,7 @@ sealed record Catalog(Guid Revision, List<MaterialGroup> Groups, List<MaterialIt
 
     public static void Map(WebApplication host)
     {
+        host.MapPost("/warehouse", Warehouse.Post);
         host.MapGet("/catalog", (Inventory db) => Read(db));
         host.MapPut("/catalog", Save);
     }
@@ -596,6 +601,13 @@ sealed record Catalog(Guid Revision, List<MaterialGroup> Groups, List<MaterialIt
             response.EnsureSuccessStatusCode();
             if ((await http.PutAsJsonAsync("catalog", state)).StatusCode != System.Net.HttpStatusCode.Conflict) throw new Exception("Stale write");
             var updated = (await response.Content.ReadFromJsonAsync<Catalog>())!;
+            var entry = new StockTransaction { Tip = TransactionType.Ulaz, Materijal = "Četkice", Kolicina = 10, Dobavljac = "Ђорђе" };
+            (await http.PostAsJsonAsync("warehouse", entry)).EnsureSuccessStatusCode();
+            (await http.PostAsJsonAsync("warehouse", entry)).EnsureSuccessStatusCode();
+            var use = new StockTransaction { Tip = TransactionType.Izlaz, Materijal = "Četkice", Kolicina = 6, Napomena = "Проба" };
+            var second = new StockTransaction { Tip = TransactionType.Izlaz, Materijal = "Četkice", Kolicina = 6, Napomena = "Проба" };
+            var results = await Task.WhenAll(http.PostAsJsonAsync("warehouse", use), http.PostAsJsonAsync("warehouse", second));
+            if (results.Count(x => x.IsSuccessStatusCode) != 1 || results.Count(x => x.StatusCode == System.Net.HttpStatusCode.Conflict) != 1) throw new Exception("Overdraw");
             updated.Materials.Single().IsActive = false;
             updated.Suppliers.Single().Phone = "011";
             (await http.PutAsJsonAsync("catalog", updated)).EnsureSuccessStatusCode();
@@ -605,9 +617,44 @@ sealed record Catalog(Guid Revision, List<MaterialGroup> Groups, List<MaterialIt
             if (state.Materials.Single() is not { Name: "Četkice", IsActive: false, MinStockLevel: 4 } ||
                 state.Groups.Single().Id != state.Materials.Single().GroupId || state.Shades.Single().Name != "A2" ||
                 state.Suppliers.Single() is not { Name: "Ђорђе", TaxNumber: "012345678", Phone: "011", Notes: "Žuta" }) throw new Exception("Catalog restart");
+            var ledger = (await http.GetFromJsonAsync<Movement[]>("movements"))!.Where(x => x.Material == "Četkice" && x.Details != null).ToArray();
+            if (ledger.Length != 2 || ledger.Sum(x => x.Delta) != 4 || JsonSerializer.Deserialize<StockTransaction>(ledger.Single(x => x.Delta < 0).Details!)!.Napomena != "Проба") throw new Exception("Warehouse restart");
             state.Groups.Clear();
             if ((await http.PutAsJsonAsync("catalog", state)).StatusCode != System.Net.HttpStatusCode.BadRequest) throw new Exception("Group protection");
             Console.WriteLine("Catalog restart, Cyrillic, supplier details, deactivation and group protection passed.");
         }
+    }
+}
+
+static class Warehouse
+{
+    internal static Task Upgrade(Inventory db) => db.Database.ExecuteSqlRawAsync(
+        "ALTER TABLE inventory_v6.\"Movements\" ADD COLUMN IF NOT EXISTS \"Details\" text");
+
+    internal static async Task<IResult> Post(StockTransaction input, Inventory db)
+    {
+        if (input.Id == Guid.Empty || input.Kolicina <= 0 || input.Cena < 0 ||
+            input.Tip is not (TransactionType.Ulaz or TransactionType.Izlaz)) return Results.BadRequest();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlRawAsync("LOCK TABLE inventory_v6.\"Movements\" IN SHARE ROW EXCLUSIVE MODE");
+        await db.Database.ExecuteSqlRawAsync("LOCK TABLE inventory_v6.catalog IN SHARE MODE");
+        var details = JsonSerializer.Serialize(input);
+        var prior = await db.Movements.AsNoTracking().SingleOrDefaultAsync(x => x.Id == input.Id);
+        if (prior != null) return prior.Details == details ? Results.Ok(prior) : Results.Conflict();
+        var catalog = await Catalog.Read(db);
+        if (catalog.Materials.Count(m => m.IsActive && m.Name == input.Materijal && (m.Shade ?? "") == input.Nijansa && m.Unit == input.Jedinica) != 1)
+            return Results.BadRequest();
+        if (input.Tip == TransactionType.Izlaz)
+        {
+            var available = await db.Movements.Where(m => m.Material == input.Materijal && m.Shade == input.Nijansa && m.Unit == input.Jedinica).SumAsync(m => m.Delta);
+            if (input.Kolicina > available) return Results.Conflict();
+        }
+        else if (!catalog.Suppliers.Any(s => s.Name == input.Dobavljac)) return Results.BadRequest();
+        var row = new Movement { Id = input.Id, Material = input.Materijal, Shade = input.Nijansa, Unit = input.Jedinica,
+            Date = input.Datum, Delta = input.EfekatNaStanje, Value = input.Cena, Details = details };
+        db.Movements.Add(row);
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        return Results.Ok(row);
     }
 }
