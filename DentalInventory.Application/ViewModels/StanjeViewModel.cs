@@ -26,10 +26,10 @@ public partial class StockItemVm : ObservableObject
             : IsPriKraju
                 ? "⚠ Pri kraju"
                 : "✅ Dovoljno";
-    public bool IsNedovoljno => MinimalnaKolicina > 0 && TrenutnoStanje <= MinimalnaKolicina;
+    public bool IsNedovoljno => MinimalnaKolicina > 0 && TrenutnoStanje < MinimalnaKolicina;
     public bool IsPriKraju => MinimalnaKolicina > 0
-        && TrenutnoStanje > MinimalnaKolicina
-        && TrenutnoStanje <= MinimalnaKolicina * 1.5m;
+        && TrenutnoStanje >= MinimalnaKolicina
+        && TrenutnoStanje <= MinimalnaKolicina * 1.2m;
     public string DisplayName => string.IsNullOrWhiteSpace(Nijansa) ? Materijal : $"{Materijal} – {Nijansa} ({Jedinica})";
 }
 
@@ -197,13 +197,6 @@ public partial class StanjeViewModel : TabViewModelBase
             decimal target = Math.Max(minKolicina,
                 prosecnaDnevnaPotrosnja * (Math.Max(0, mat.LeadTimeDays) + Math.Max(0, mat.CoverageDays) + Math.Max(0, mat.SafetyReserveDays))
                 + Math.Max(0, mat.ManualSafetyReserveQty));
-            bool isNedovoljno = minKolicina > 0 && stanje <= minKolicina;
-            bool isPriKraju = minKolicina > 0 && stanje > minKolicina && stanje <= minKolicina * 1.5m;
-
-            if (isNedovoljno) nedovoljno++;
-            else if (isPriKraju) priKraju++;
-            else if (minKolicina > 0) dovoljno++;
-
             decimal predlog = Math.Max(0, target - stanje - naruceno);
             var stockItem = new StockItemVm
             {
@@ -219,7 +212,10 @@ public partial class StanjeViewModel : TabViewModelBase
                 CiljnaZaliha = target,
                 PredlogZaNabavku = predlog
             };
-            allItems.Add(stockItem);
+            if (stockItem.IsNedovoljno) nedovoljno++;
+                else if (stockItem.IsPriKraju) priKraju++;
+                else if (minKolicina > 0) dovoljno++;
+                allItems.Add(stockItem);
             if (!PrikaziSamoNedovoljne || predlog > 0)
                 Items.Add(stockItem);
 
