@@ -222,36 +222,44 @@ public partial class MatricaCenaViewModel : TabViewModelBase
     {
         // Osvežavamo šifarnike, ali ne učitavamo ponovo nacrt matrice
         // kako ne bismo pregazili cene i izmene koje korisnik trenutno unosi.
-        var selectedShades = Redovi.ToDictionary(
-            row => row.Id,
-            row => row.SelektovanaNijansa?.Name ?? string.Empty);
-
-        Groups.Clear();
-        foreach (var group in await _catalog.GetGroupsAsync()) Groups.Add(group);
-
-        AllMaterials.Clear();
-        foreach (var material in (await _catalog.GetMaterialsAsync()).Where(m => m.IsActive)) AllMaterials.Add(material);
-
-        AllShades.Clear();
-        foreach (var shade in await _shadeService.GetShadesAsync()) AllShades.Add(shade);
-
-        foreach (var row in Redovi)
-        {
-            var groupId = row.Grupa?.Id;
-            var materialId = row.Materijal?.Id;
-            row.Grupa = groupId.HasValue ? Groups.FirstOrDefault(g => g.Id == groupId.Value) : null;
-            row.OsveziFiltriraneMaterijale();
-            row.Materijal = materialId.HasValue
-                ? AllMaterials.FirstOrDefault(m => m.Id == materialId.Value)
-                : null;
-
-            var shadeName = selectedShades[row.Id];
-            row.SelektovanaNijansa = string.IsNullOrWhiteSpace(shadeName)
-                ? null
-                : AllShades.FirstOrDefault(sh => sh.Name == shadeName);
-        }
-
+        var groups = (await _catalog.GetGroupsAsync()).ToArray();
+        var materials = (await _catalog.GetMaterialsAsync()).Where(m => m.IsActive).ToArray();
+        var shades = (await _shadeService.GetShadesAsync()).ToArray();
         var currentSuppliers = await _supplierService.GetSuppliersAsync();
+
+        // WPF clears TwoWay SelectedItem synchronously when its source is reset.
+        // Snapshot after all awaits and before the first collection change.
+        var selections = Redovi.Select(row => new
+        {
+            Row = row, GroupId = row.Grupa?.Id, MaterialId = row.Materijal?.Id,
+            ShadeName = row.SelektovanaNijansa?.Name, row.Predlog
+        }).ToArray();
+        var wasLoading = _isLoading;
+        _isLoading = true;
+        try
+        {
+            Groups.Clear();
+            AllMaterials.Clear();
+            AllShades.Clear();
+            foreach (var material in materials) AllMaterials.Add(material);
+            foreach (var shade in shades) AllShades.Add(shade);
+            foreach (var group in groups) Groups.Add(group);
+
+            foreach (var saved in selections)
+            {
+                var row = saved.Row;
+                var material = materials.FirstOrDefault(m => m.Id == saved.MaterialId);
+                row.Grupa = null;
+                row.Grupa = groups.FirstOrDefault(g => g.Id == (material?.GroupId ?? saved.GroupId));
+                row.Materijal = row.FiltriraniMaterijali.FirstOrDefault(m => m.Id == saved.MaterialId);
+                row.SelektovanaNijansa = row.DostupneNijanse.FirstOrDefault(s => s.Name == saved.ShadeName);
+                if (row.Materijal != null && row.SelektovanaNijansa?.Name == saved.ShadeName)
+                    row.Predlog = saved.Predlog;
+            }
+        }
+        finally { _isLoading = wasLoading; }
+        CheckOfferLinks();
+
         foreach (var header in Suppliers)
         {
             var latest = currentSuppliers.FirstOrDefault(s => s.Id == header.Supplier.Id);
@@ -321,7 +329,7 @@ public partial class MatricaCenaViewModel : TabViewModelBase
                     var red = new MatricaRed
                     {
                         Parent = this,
-                        Grupa = Groups.FirstOrDefault(g => g.Id == row.GroupId)
+                        Grupa = Groups.FirstOrDefault(g => g.Id == (AllMaterials.FirstOrDefault(m => m.Id == row.MaterialId)?.GroupId ?? row.GroupId))
                     };
                     if (row.MaterialId.HasValue)
                     {
@@ -330,7 +338,6 @@ public partial class MatricaCenaViewModel : TabViewModelBase
                     red.Predlog = row.PlannedQty;
                     red.IsParanRed = Redovi.Count % 2 == 1;
                     Redovi.Add(red);
-                    red.OsveziFiltriraneMaterijale();
                     PopuniCelijeZaRed(red);
                     foreach (var cell in row.Offers.Values)
                     {
@@ -348,7 +355,7 @@ public partial class MatricaCenaViewModel : TabViewModelBase
                 for (int i = 0; i < 10; i++) DodajRed();
             }
             
-            foreach (var r in Redovi) r.OsveziFiltriraneMaterijale();
+            CheckOfferLinks();
         }
         catch (Exception ex)
         {
@@ -398,9 +405,22 @@ public partial class MatricaCenaViewModel : TabViewModelBase
         if (changed > 0) ScheduleSave();
     }
 
+    private bool CheckOfferLinks()
+    {
+        const string warning = "Cene bez materijala u redu ";
+        var invalid = Redovi.FirstOrDefault(r => r.Materijal == null && r.Celije.Any(c => c.Cena > 0 || c.Izabrano));
+        if (invalid != null)
+        {
+            StatusMessage = $"{warning}{Redovi.IndexOf(invalid) + 1}. Proverite materijal pre čuvanja i nabavke.";
+            return false;
+        }
+        if (StatusMessage.StartsWith(warning, StringComparison.Ordinal)) StatusMessage = string.Empty;
+        return true;
+    }
+
     private async Task SaveAsync()
     {
-        if (_isLoading) return;
+        if (_isLoading || !CheckOfferLinks()) return;
         
         var rows = new List<PriceMatrixRow>();
         foreach (var r in Redovi)
@@ -616,6 +636,7 @@ public partial class MatricaCenaViewModel : TabViewModelBase
     [RelayCommand]
     private async Task KreirajNabavkuAsync()
     {
+        if (_isLoading || !CheckOfferLinks()) return;
         await SaveAsync();
 
         var stavke = new List<BasketItem>();
