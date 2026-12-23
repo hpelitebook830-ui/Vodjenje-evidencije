@@ -481,6 +481,25 @@
                             Background="Transparent"
                             BorderThickness="0"
                             Padding="0">
+                    <TabControl.Style>
+                        <Style TargetType="TabControl" BasedOn="{StaticResource {x:Type TabControl}}">
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding Pages.Count}" Value="1"/>
+                                        <Condition Binding="{Binding SelectedPage.Title}" Value="📦 Stanje"/>
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="TabControl">
+                                                <ContentPresenter ContentSource="SelectedContent"/>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TabControl.Style>
                     <TabControl.ItemTemplate>
                         <DataTemplate>
                             <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" Margin="8,4"/>
@@ -1022,7 +1041,7 @@
                         </Button>
                         <Button Style="{StaticResource DashboardCardButton}" Tag="Reorder" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="Reorder" ToolTip="Prikaži materijale za naručivanje">
                             <Border Style="{StaticResource DashboardCardBlue}">
-                                <Grid><Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="Za naručivanje" Grid.Row="0" Style="{StaticResource DashboardLabel}" TextWrapping="Wrap" VerticalAlignment="Top"/><TextBlock Text="{Binding Warnings.Count}" Grid.Row="1" Style="{StaticResource DashboardNumber}" VerticalAlignment="Bottom"/></Grid>
+                                <Grid><Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="Za poručivanje" Grid.Row="0" Style="{StaticResource DashboardLabel}" TextWrapping="Wrap" VerticalAlignment="Top"/><TextBlock Text="{Binding Warnings.Count}" Grid.Row="1" Style="{StaticResource DashboardNumber}" VerticalAlignment="Bottom"/></Grid>
                             </Border>
                         </Button>
                         <Button Style="{StaticResource DashboardCardButton}" Tag="NoMinimum" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="NoMinimum" ToolTip="Prikaži materijale bez podešenog minimuma">
@@ -1038,21 +1057,35 @@
                     <Border Grid.Row="2" BorderBrush="#DCE3EA" BorderThickness="1" CornerRadius="5">
                         <DataGrid ItemsSource="{Binding Items}" AutoGenerateColumns="False" IsReadOnly="True"
                                   HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                                  AlternatingRowBackground="#20678DB9" AlternationCount="2" RowBackground="{DynamicResource ThemeSurfaceBrush}" Background="{DynamicResource ThemeSurfaceBrush}" BorderThickness="0"
+                                  AlternatingRowBackground="#30678DB9" AlternationCount="2" RowBackground="{DynamicResource ThemeSurfaceBrush}" Background="{DynamicResource ThemeSurfaceBrush}" BorderThickness="0"
                                   RowHeaderWidth="0" MinRowHeight="42" MinWidth="0" ClipToBounds="True"
                                   CanUserResizeColumns="False"
                                   ScrollViewer.HorizontalScrollBarVisibility="Auto">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="Grupa" Binding="{Binding Grupa}" Width="1.05*" MinWidth="82"/>
-                                <DataGridTextColumn Header="Materijal" Binding="{Binding DisplayName}" Width="1.8*" MinWidth="125"/>
-                                <DataGridTextColumn Header="JM" Binding="{Binding Jedinica}" Width="74"/>
+                            <DataGrid.Resources>
+                            <Style x:Key="StockLabel" TargetType="TextBlock" BasedOn="{StaticResource CenteredValue}">
+                                <Setter Property="HorizontalAlignment" Value="Left"/>
+                                <Setter Property="Margin" Value="6,0"/>
+                                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                            </Style>
+                        </DataGrid.Resources>
+                        <DataGrid.CellStyle>
+                            <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+                                <Setter Property="Background" Value="Transparent"/>
+                                <Style.Triggers><Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#504392DC"/></Trigger></Style.Triggers>
+                            </Style>
+                        </DataGrid.CellStyle>
+                        <DataGrid.Columns>
+                                <DataGridTextColumn Header="Grupa" ElementStyle="{StaticResource StockLabel}" Binding="{Binding Grupa}" Width="1.05*" MinWidth="82"/>
+                                <DataGridTextColumn Header="Materijal" ElementStyle="{StaticResource StockLabel}" Binding="{Binding DisplayName}" Width="1.8*" MinWidth="125"/>
+                                <DataGridTextColumn Header="JM" ElementStyle="{StaticResource StockLabel}" Binding="{Binding Jedinica}" Width="74"/>
                                 <DataGridTextColumn Header="Trenutno" ElementStyle="{StaticResource CenteredValue}" Binding="{Binding TrenutnoStanje}" Width="0.85*" MinWidth="82"/>
                                 <DataGridTextColumn Header="Min." ElementStyle="{StaticResource CenteredValue}" Binding="{Binding MinimalnaKolicina}" Width="0.65*" MinWidth="48"/>
                                 <DataGridTextColumn Header="Čekamo" ElementStyle="{StaticResource CenteredValue}" Binding="{Binding VecNaruceno}" Width="0.8*" MinWidth="80"/>
-                                <DataGridTemplateColumn Header="Status" Width="1.45*" MinWidth="112">
+                                <DataGridTemplateColumn Header="Status" Width="1.45*" MinWidth="156">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
-                                            <StackPanel VerticalAlignment="Center" Margin="2">
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2">
                                                 <Button Content="{Binding StatusText}" Command="{Binding DataContext.DodajUNarudzbinuCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" ToolTip="Dodaj u poređenje cena" HorizontalAlignment="Center" MinHeight="24" Padding="8,3" FontSize="11" Foreground="{DynamicResource ThemeTextBrush}" BorderThickness="1">
                                                     <Button.Style>
                                                         <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -1065,10 +1098,12 @@
                                                         </Style>
                                                     </Button.Style>
                                                 </Button>
-                                                <Border CornerRadius="6" HorizontalAlignment="Center" Background="#36F7A029" Padding="6,2" Margin="0,2,0,0">
-                                                    <Border.Style><Style TargetType="Border"><Style.Triggers><DataTrigger Binding="{Binding VecNaruceno}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></Border.Style>
-                                                    <TextBlock Text="Čekamo isporuku" Foreground="{DynamicResource ThemeTextBrush}" FontSize="11"/>
-                                                </Border>
+                                                <Ellipse Width="12" Height="12" Fill="#FFCF24" Stroke="#977000" Margin="7,0,0,0"
+                                                ToolTip="Čekamo isporuku" AutomationProperties.Name="Čekamo isporuku">
+                                                <Ellipse.Style><Style TargetType="Ellipse"><Style.Triggers>
+                                                    <DataTrigger Binding="{Binding VecNaruceno}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                                </Style.Triggers></Style></Ellipse.Style>
+                                            </Ellipse>
                                             </StackPanel>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
