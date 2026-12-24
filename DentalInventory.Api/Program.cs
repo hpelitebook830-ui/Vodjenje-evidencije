@@ -4,6 +4,14 @@ using System.Text.Json;
 using System.Security.Cryptography;
 using System.Text;
 
+#if INVENTORY6
+// The dedicated Windows entry point must never fall through to the generic API.
+if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("DentalInventory 6.0 zahteva Windows.");
+if (args.Length == 0) args = ["--preview"];
+if (args is not ["--preview"] and not ["--preview-check"] and not ["--demo-check"] and not ["--demo"])
+    throw new ArgumentException("Nepoznat režim pokretanja DentalInventory 6.0.");
+#endif
+
 if (OperatingSystem.IsWindows() && args is ["--preview"] or ["--preview-check"])
 {
     if (args[0] == "--preview-check") await LocalStore.Check();
