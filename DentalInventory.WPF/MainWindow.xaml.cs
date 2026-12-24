@@ -1,3 +1,4 @@
+using System.Windows.Media.Animation;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -55,7 +56,32 @@ public partial class MainWindow : Window
         DataContext = vm;
         vm.UpdateInstallationStarted += (_, _) => Dispatcher.BeginInvoke(new Action(Close));
 
-        Loaded += (_, _) => _themeManager.ApplyThemeToTree();
+        InitializeMenu();
+        Loaded += (_, _) =>
+        {
+            _themeManager.ApplyThemeToTree();
+            StyleMenuItems();
+            if (PreviewUiCheck)
+            {
+                foreach (var expanded in new[] { true, false })
+                {
+                    _sidebarExpanded = expanded;
+                    ApplyMenu(false);
+                    UpdateLayout();
+                    var before = SidebarColumn.ActualWidth;
+                    _hideMenu.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    UpdateLayout();
+                    if (SidebarColumn.ActualWidth > 0.5 || !Equals(SidebarToggleButton.Content, "›"))
+                        throw new InvalidDataException("Sidebar not hidden");
+                    SidebarToggleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    UpdateLayout();
+                    if (before < 60 || Math.Abs(SidebarColumn.ActualWidth - before) > 1 || _sidebarExpanded != expanded)
+                        throw new InvalidDataException("Sidebar not restored");
+                }
+                _sidebarExpanded = true;
+                ApplyMenu(false);
+            }
+        };
         vm.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(MainViewModel.SelectedTab))
@@ -207,13 +233,99 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(_themeManager.ApplyThemeToTree, DispatcherPriority.Loaded);
     }
 
+    private bool _menuHidden;
+    private readonly Button _hideMenu = new();
+    private Border _menuPanel = null!;
+    private bool PreviewUiCheck => Environment.GetCommandLineArgs().Contains("--catalog-check");
+    private string MenuFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        _catalog is ServerCatalog ? "DentalInventory6-Preview" : "DentalInventory", "sidebar-mode.txt");
+
+    private void InitializeMenu()
+    {
+        var dock = (DockPanel)SidebarNavigationList.Parent;
+        _menuPanel = (Border)dock.Parent;
+        _menuPanel.ClipToBounds = true;
+        _menuPanel.CornerRadius = new CornerRadius(0, 18, 18, 0);
+        _menuPanel.Width = 230;
+        SidebarColumn.MinWidth = 0;
+        SidebarColumn.Width = GridLength.Auto;
+        _hideMenu.Style = SettingsSidebarButton.Style;
+        _hideMenu.SetResourceReference(BackgroundProperty, "ThemeSidebarTileBrush");
+        _hideMenu.SetResourceReference(ForegroundProperty, "ThemeSidebarTextBrush");
+        _hideMenu.BorderThickness = new Thickness(0);
+        _hideMenu.ToolTip = "Potpuno sakrij bočni meni";
+        _hideMenu.Cursor = Cursors.Hand;
+        _hideMenu.Click += (_, _) => { _menuHidden = true; ApplyMenu(true); };
+        ((StackPanel)SettingsSidebarButton.Parent).Children.Insert(0, _hideMenu);
+        if (!PreviewUiCheck)
+        {
+            try
+            {
+                var mode = File.ReadAllText(MenuFile).Trim();
+                _sidebarExpanded = mode != "mini" && mode != "hidden-mini";
+                _menuHidden = mode == "hidden" || mode == "hidden-mini";
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            Closed += (_, _) => {
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(MenuFile)!);
+                    File.WriteAllText(MenuFile, _menuHidden ? (_sidebarExpanded ? "hidden" : "hidden-mini") : (_sidebarExpanded ? "full" : "mini"));
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            };
+        }
+        SidebarNavigationList.ItemContainerGenerator.StatusChanged += (_, _) => {
+            if (SidebarNavigationList.ItemContainerGenerator.Status == System.Windows.Controls.Primitives.GeneratorStatus.ContainersGenerated)
+                Dispatcher.InvokeAsync(StyleMenuItems, DispatcherPriority.Loaded);
+        };
+        ApplyMenu(false);
+    }
+
     private void ToggleSidebar_Click(object sender, RoutedEventArgs e)
     {
-        _sidebarExpanded = !_sidebarExpanded;
-        SidebarColumn.Width = _sidebarExpanded ? new GridLength(230) : new GridLength(66);
-        SidebarToggleButton.Content = _sidebarExpanded ? "‹" : "›";
-        SidebarToggleButton.ToolTip = _sidebarExpanded ? "Skupi bočni meni" : "Proširi bočni meni";
+        if (_menuHidden) _menuHidden = false;
+        else _sidebarExpanded = !_sidebarExpanded;
+        ApplyMenu(true);
+    }
 
+    private void ApplyMenu(bool animate)
+    {
+        var panel = _menuPanel;
+        var width = _menuHidden ? 0d : _sidebarExpanded ? 230d : 76d;
+        var start = panel.Width;
+        var alpha = panel.Opacity;
+        panel.BeginAnimation(WidthProperty, null);
+        panel.BeginAnimation(OpacityProperty, null);
+        panel.Width = width;
+        panel.Opacity = _menuHidden ? 0 : 1;
+        panel.IsEnabled = !_menuHidden;
+        if (_menuHidden) SidebarToggleButton.Focus();
+        SidebarToggleButton.Content = !_menuHidden && _sidebarExpanded ? "‹" : "›";
+        SidebarToggleButton.ToolTip = _menuHidden ? "Prikaži bočni meni" : _sidebarExpanded ? "Skupi bočni meni" : "Proširi bočni meni";
+        System.Windows.Automation.AutomationProperties.SetName(SidebarToggleButton, SidebarToggleButton.ToolTip.ToString()!);
+        _hideMenu.Content = _sidebarExpanded ? "◧  Sakrij meni" : "◧";
+        _hideMenu.Margin = _sidebarExpanded ? new Thickness(6,0,6,8) : new Thickness(0,0,0,8);
+        _hideMenu.Padding = new Thickness(6,8,6,8);
+        _hideMenu.HorizontalContentAlignment = _sidebarExpanded ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        var dock = (DockPanel)panel.Child;
+        if (dock.Children[0] is TextBlock brand)
+        {
+            brand.Text = _sidebarExpanded ? "DENTAL INVENTORY" : "DI";
+            brand.TextAlignment = _sidebarExpanded ? TextAlignment.Left : TextAlignment.Center;
+        }
+        StyleMenuItems();
+        UpdateThemeToggleContent();
+        if (!animate || !SystemParameters.ClientAreaAnimation || PreviewUiCheck) return;
+        var easing = new CubicEase { EasingMode = EasingMode.EaseInOut };
+        panel.BeginAnimation(WidthProperty, new DoubleAnimation(start, width, TimeSpan.FromMilliseconds(320)) { EasingFunction = easing, FillBehavior = FillBehavior.Stop });
+        panel.BeginAnimation(OpacityProperty, new DoubleAnimation(alpha, panel.Opacity, TimeSpan.FromMilliseconds(260)) { FillBehavior = FillBehavior.Stop });
+    }
+
+    private void StyleMenuItems()
+    {
         for (var i = 0; i < SidebarNavigationList.Items.Count; i++)
         {
             if (SidebarNavigationList.ItemContainerGenerator.ContainerFromIndex(i) is not ListBoxItem container)
@@ -224,7 +336,25 @@ public partial class MainWindow : Window
 
             if (tile != null)
                 tile.Padding = _sidebarExpanded ? new Thickness(13, 14, 13, 14) : new Thickness(4, 10, 4, 10);
-            title.Text = _sidebarExpanded ? (container.DataContext?.GetType().GetProperty("Title")?.GetValue(container.DataContext)?.ToString() ?? title.Text) : title.Text.Split(' ', 2)[0];
+            var fullName = container.DataContext?.GetType().GetProperty("Title")?.GetValue(container.DataContext)?.ToString() ?? title.Text;
+            container.ToolTip = fullName;
+            if (_sidebarExpanded) title.SetBinding(TextBlock.TextProperty, new Binding("Title"));
+            else title.Text = fullName.Split(' ', 2)[0];
+            if (tile != null && tile.RenderTransform is not ScaleTransform)
+            {
+                tile.RenderTransformOrigin = new Point(0.5, 0.5);
+                var zoom = new ScaleTransform(1, 1);
+                tile.RenderTransform = zoom;
+                void ScaleTo(double value)
+                {
+                    if (!SystemParameters.ClientAreaAnimation) return;
+                    var effect = new DoubleAnimation(value, TimeSpan.FromMilliseconds(140));
+                    zoom.BeginAnimation(ScaleTransform.ScaleXProperty, effect);
+                    zoom.BeginAnimation(ScaleTransform.ScaleYProperty, effect);
+                }
+                tile.MouseEnter += (_, _) => ScaleTo(1.025);
+                tile.MouseLeave += (_, _) => ScaleTo(1);
+            }
             title.Width = double.NaN;
             title.FontSize = _sidebarExpanded ? 13 : 25;
             title.TextAlignment = TextAlignment.Center;
@@ -232,8 +362,6 @@ public partial class MainWindow : Window
             title.TextWrapping = TextWrapping.NoWrap;
             title.TextTrimming = TextTrimming.None;
         }
-
-        UpdateThemeToggleContent();
     }
 
     private void UpdateThemeToggleContent()
