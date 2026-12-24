@@ -1,0 +1,62 @@
+{
+  "folders": [
+    {
+      "name": "DentalInventory 6.0",
+      "path": "."
+    }
+  ],
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "Pripremi DentalInventory 6.0",
+        "type": "process",
+        "command": "dotnet",
+        "args": [
+          "build",
+          "DentalInventory6/DentalInventory6.csproj",
+          "-c",
+          "Debug"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "problemMatcher": "$msCompile",
+        "group": {
+          "kind": "build",
+          "isDefault": true
+        }
+      },
+      {
+        "label": "Pokreni DentalInventory 6.0",
+        "type": "process",
+        "command": "dotnet",
+        "args": [
+          "run",
+          "--project",
+          "DentalInventory6/DentalInventory6.csproj",
+          "--no-launch-profile"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}"
+        },
+        "problemMatcher": "$msCompile"
+      }
+    ]
+  },
+  "launch": {
+    "version": "0.2.0",
+    "configurations": [
+      {
+        "name": "DentalInventory 6.0 • PostgreSQL",
+        "type": "coreclr",
+        "request": "launch",
+        "preLaunchTask": "Pripremi DentalInventory 6.0",
+        "program": "${workspaceFolder}/DentalInventory6/bin/Debug/net10.0-windows/win-x64/DentalInventory6.exe",
+        "cwd": "${workspaceFolder}/DentalInventory6",
+        "console": "integratedTerminal",
+        "stopAtEntry": false
+      }
+    ]
+  }
+}
