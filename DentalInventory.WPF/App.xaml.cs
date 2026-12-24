@@ -231,7 +231,7 @@ internal sealed class ServerReceiptWindow : Window
             var stock = new PreviewStock(http, catalog);
             await stock.Load();
             var pricing = await ServerMatrix.Open(http, catalog);
-        if (!check) await pricing.Recover(catalog);
+        if (!check) await pricing.Recover(catalog, stock.Orders);
             services.AddSingleton<IInventoryService>(stock);
             services.AddSingleton<IProcurementOrderService>(stock);
             services.AddSingleton<IPriceMatrixService>(pricing);
@@ -886,7 +886,7 @@ internal sealed class ServerMatrix : IPriceMatrixService
     private int pending;
     public bool Busy => pending != 0;
 
-    internal async Task Recover(ServerCatalog catalog)
+    internal async Task Recover(ServerCatalog catalog, IReadOnlyList<PurchaseOrder> orders)
     {
         var items = (await catalog.GetMaterialsAsync()).Where(m => m.IsActive).OrderBy(m => m.DisplayName).ToArray();
         var json = System.Text.Json.JsonSerializer.Serialize(current);
@@ -900,7 +900,7 @@ internal sealed class ServerMatrix : IPriceMatrixService
         var panel = new StackPanel { Margin = new Thickness(18) };
         var window = new Window { Title = "Provera cena bez materijala", Width = 760, Height = 520,
             WindowStartupLocation = WindowStartupLocation.CenterScreen, Content = new ScrollViewer { Content = panel } };
-        panel.Children.Add(new TextBlock { Text = "Proverite svaki red. Predlozi iz kopije 5.3 su okvirni. Znak ✓ označava izabranog dobavljača. Pre čuvanja pravimo rezervnu kopiju matrice.", TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new TextBlock { Text = "Cene su sačuvane. Za svaki red izaberite materijal ili proverite predlog. ✓ označava izabranog dobavljača. Pre upisa pravimo rezervnu kopiju matrice.", TextWrapping = TextWrapping.Wrap });
         var picks = new List<ComboBox>();
         foreach (var row in missing)
         {
@@ -910,9 +910,23 @@ internal sealed class ServerMatrix : IPriceMatrixService
                 old.Offers.Values.Count(v => v.Price.HasValue) == offers.Count(v => v.Price.HasValue))
                 .Select(old => old.MaterialId).Distinct().ToArray();
             var suggestion = ids.Length == 1 ? items.FirstOrDefault(m => m.Id == ids[0]) : null;
-            var summary = string.Join("   •   ", offers.Select(v => (v.IsSelected ? "✓ " : "") +
+            var hint = suggestion == null ? "Izaberite materijal iz liste ▼" : "Proverite predlog iz kopije 5.3";
+            var selected = offers.Where(v => v.IsSelected && v.Price > 0).ToArray();
+            if (suggestion == null && selected.Length == 1)
+            {
+                var chosen = selected[0];
+                var name = copy.Suppliers.FirstOrDefault(s => s.Id == chosen.SupplierId)?.Name;
+                var matches = orders.Where(order => !string.IsNullOrWhiteSpace(name) && order.SupplierName == name)
+                    .SelectMany(order => order.Lines).Where(line => line.OrderedQty > 0 &&
+                        (line.UnitPrice == chosen.Price || line.UnitPrice * line.OrderedQty == chosen.Price))
+                    .Select(line => line.MaterialId).Distinct().ToArray();
+                if (matches.Length == 1) suggestion = items.FirstOrDefault(m => m.Id == matches[0]);
+                if (suggestion != null) hint = "Proverite predlog prema dobavljaču i ceni iz porudžbine";
+            }
+            var summary = string.Join("   •   ", offers.OrderByDescending(v => v.IsSelected).Select(v => (v.IsSelected ? "✓ " : "") +
                 (copy.Suppliers.FirstOrDefault(s => s.Id == v.SupplierId)?.Name ?? v.SupplierId.ToString()) + $" {v.Price:0.00}"));
-            panel.Children.Add(new TextBlock { Text = $"Red {copy.Rows.IndexOf(row)+1}   {summary}" + (suggestion == null ? "" : "   (predlog iz kopije)"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,16,0,5) });
+            panel.Children.Add(new TextBlock { Text = $"Red {copy.Rows.IndexOf(row)+1}   {summary}", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,16,0,5) });
+            panel.Children.Add(new TextBlock { Text = hint, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0,4,0,6) });
             var pick = new ComboBox { ItemsSource = items, DisplayMemberPath = nameof(MaterialItem.DisplayName), SelectedItem = suggestion, MinHeight = 36 };
             picks.Add(pick);
             panel.Children.Add(pick);
