@@ -37,9 +37,10 @@ public partial class MainWindow : Window
         ISupplierService supplierService,
         IShadeCatalogService shadeService,
         IBackupService backupService,
-        IUpdateService updateService)
+        IUpdateService updateService, IInventoryService inventory)
     {
         InitializeComponent();
+        _inventory = inventory;
         _catalog = catalog;
         _supplierService = supplierService;
         _shadeService = shadeService;
@@ -127,7 +128,7 @@ public partial class MainWindow : Window
         menu.Items.Add(theme);
         if (_catalog is ServerCatalog)
         {
-            menu.PlacementTarget = SettingsSidebarButton;
+            menu.PlacementTarget = (Button)sender;
             menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
             menu.IsOpen = true;
             return;
@@ -139,7 +140,7 @@ public partial class MainWindow : Window
         var update = new MenuItem { Header = "↻ Ažuriranje" };
         update.Click += async (_, _) => await InstallUpdateFromMenuAsync();
         menu.Items.Add(update);
-        menu.PlacementTarget = SettingsSidebarButton;
+        menu.PlacementTarget = (Button)sender;
         menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
         menu.IsOpen = true;
     }
@@ -228,6 +229,119 @@ public partial class MainWindow : Window
             }, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception ex) { AppLogger.Log("Save settings", ex); }
+    }
+
+    private readonly IInventoryService _inventory;
+    private readonly Dictionary<string,string> _cardValues = new();
+    private const double MenuStep = 66;
+
+    private void DashboardLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string key, Content: Border { Child: Grid grid } card } button ||
+            grid.Children.Count < 2 || grid.Children[1] is not TextBlock number) return;
+        var accent = key switch
+        {
+            "Enough" => Color.FromRgb(43,155,81), "Low" => Color.FromRgb(211,63,65),
+            "Near" or "Pending" => Color.FromRgb(227,139,34),
+            "NoMinimum" or "Last" => Color.FromRgb(145,98,194), _ => Color.FromRgb(56,141,211)
+        };
+        if (card.RenderTransform is not TransformGroup { Children.Count: 2 })
+        {
+            var zoom = new ScaleTransform();
+            var lift = new TranslateTransform();
+            card.RenderTransformOrigin = new Point(.5,.5);
+            card.RenderTransform = new TransformGroup { Children = { zoom, lift } };
+            var digits = new ScaleTransform();
+            number.RenderTransformOrigin = new Point(0,.5);
+            number.RenderTransform = digits;
+            var shine = new RadialGradientBrush(Color.FromArgb(65,255,255,255),Color.FromArgb(0,255,255,255)) { RadiusX=.66, RadiusY=.75 };
+            var highlight = new Border { IsHitTestVisible=false, Margin=new Thickness(-12), CornerRadius=card.CornerRadius,
+                Background=shine, Opacity=0, BorderBrush=new SolidColorBrush(accent), BorderThickness=new Thickness(1.5) };
+            Grid.SetRowSpan(highlight,2);
+            grid.Children.Add(highlight);
+            var glow = new System.Windows.Media.Effects.DropShadowEffect { Color=accent, ShadowDepth=2, BlurRadius=16, Opacity=0 };
+            highlight.Effect=glow;
+            void Hover(bool over)
+            {
+                Panel.SetZIndex(button,over ? 1 : 0);
+                int ms=over ? 250 : 200;
+                Tween(highlight,OpacityProperty,over ? 1 : 0,ms);
+                Tween(glow,System.Windows.Media.Effects.DropShadowEffect.OpacityProperty,over ? .55 : 0,ms);
+                if (!Animated) return;
+                Tween(zoom,ScaleTransform.ScaleXProperty,over ? 1.025 : 1,ms);
+                Tween(zoom,ScaleTransform.ScaleYProperty,over ? 1.025 : 1,ms);
+                Tween(digits,ScaleTransform.ScaleXProperty,over ? 1.05 : 1,ms);
+                Tween(digits,ScaleTransform.ScaleYProperty,over ? 1.05 : 1,ms);
+                Tween(lift,TranslateTransform.YProperty,over ? -4 : 0,ms);
+                if (over) lift.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(0,-4,TimeSpan.FromMilliseconds(ms))
+                    { EasingFunction=new BackEase { Amplitude=.25,EasingMode=EasingMode.EaseOut }, FillBehavior=FillBehavior.Stop });
+            }
+            button.MouseEnter += (_,_) => Hover(true);
+            button.MouseLeave += (_,_) => Hover(false);
+            button.Unloaded += (_,_) => Hover(false);
+            button.MouseMove += (_,args) =>
+            {
+                if (!Animated || highlight.ActualWidth<=0 || highlight.ActualHeight<=0) return;
+                var p=args.GetPosition(highlight);
+                shine.Center=shine.GradientOrigin=new Point(p.X/highlight.ActualWidth,p.Y/highlight.ActualHeight);
+            };
+            number.TargetUpdated += (_,_) =>
+            {
+                if (button.IsLoaded) UpdateCard(button,number,key);
+            };
+        }
+        UpdateCard(button,number,key);
+    }
+
+    private void UpdateCard(Button button, TextBlock number, string key)
+    {
+        var value=number.GetAnimationBaseValue(TextBlock.TextProperty) as string;
+        if (string.IsNullOrWhiteSpace(value)) return;
+        bool first=!_cardValues.TryGetValue(key,out var previous);
+        if (previous==value) return;
+        _cardValues[key]=value;
+        number.BeginAnimation(TextBlock.TextProperty,null);
+        if (!Animated) return;
+        if (!first)
+        {
+            if (button.Content is Border { Child: Grid grid } && grid.Children.Count>2 && !button.IsMouseOver)
+                grid.Children[2].BeginAnimation(OpacityProperty,new DoubleAnimation(0,.85,TimeSpan.FromMilliseconds(220))
+                    { AutoReverse=true,FillBehavior=FillBehavior.Stop });
+            return;
+        }
+        int index=(button.Parent as Panel)?.Children.IndexOf(button) ?? 0;
+        var delay=TimeSpan.FromMilliseconds(Math.Max(0,index)*40);
+        button.BeginAnimation(OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(300))
+            { BeginTime=delay, FillBehavior=FillBehavior.Stop, EasingFunction=new CubicEase { EasingMode=EasingMode.EaseOut } });
+        if (!int.TryParse(value,out var count) || count<=0) return;
+        var frames=new StringAnimationUsingKeyFrames { Duration=TimeSpan.FromMilliseconds(550),BeginTime=delay,FillBehavior=FillBehavior.Stop };
+        int steps=Math.Min(count,25);
+        for(int i=0;i<=steps;i++) frames.KeyFrames.Add(new DiscreteStringKeyFrame(
+            ((long)count*i/steps).ToString(),KeyTime.FromPercent((double)i/steps)));
+        number.BeginAnimation(TextBlock.TextProperty,frames);
+    }
+
+    private async void LastReceipt_Click(object sender,RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: StanjeViewModel vm } button) return;
+        var day=vm.PoslednjaNarudzbina;
+        button.IsEnabled=false;
+        try
+        {
+            var rows=(await _inventory.GetTransactionsAsync()).Where(t=>t.Tip==TransactionType.Ulaz &&
+                day.Length==10 && t.Datum.StartsWith(day,StringComparison.Ordinal)).OrderByDescending(t=>t.Datum)
+                .Select(t=>new { Vreme=t.Datum.Length>=16 ? t.Datum.Substring(11,5) : "", Materijal=t.Materijal,
+                    Nijansa=t.Nijansa, Količina=t.Kolicina, JM=t.Jedinica, Dobavljač=t.Dobavljac }).ToList();
+            if (rows.Count==0) { MessageBox.Show(this,"Nema evidentiranog prijema za prikaz.","Poslednji prijem"); return; }
+            var table=new DataGrid { IsReadOnly=true, CanUserAddRows=false, ItemsSource=rows, Margin=new Thickness(14),
+                AutoGenerateColumns=true,ColumnWidth=new DataGridLength(1,DataGridLengthUnitType.Star),MinColumnWidth=82 };
+            var window=new Window { Owner=this,Title="Prijemi • "+day,WindowStartupLocation=WindowStartupLocation.CenterOwner,
+                Width=Math.Min(860,ActualWidth),Height=Math.Min(450,ActualHeight),Content=table,Background=Background };
+            window.PreviewKeyDown += (_,args)=> { if(args.Key==Key.Escape) window.Close(); };
+            window.ShowDialog();
+        }
+        catch(Exception ex) { MessageBox.Show(this,ex.Message,"Prijem nije učitan"); }
+        finally { button.IsEnabled=true; }
     }
 
     private void MainContentHost_Loaded(object sender, RoutedEventArgs e)
@@ -327,7 +441,6 @@ public partial class MainWindow : Window
         _menuPanel.Padding = new Thickness(10);
         dock.Children.RemoveAt(0);
         DockPanel.SetDock(_pinMenu, Dock.Top);
-        _pinMenu.Style = SettingsSidebarButton.Style;
         _pinMenu.SetResourceReference(BackgroundProperty, "ThemeSidebarTileBrush");
         _pinMenu.SetResourceReference(ForegroundProperty, "ThemeSidebarTextBrush");
         _pinMenu.Padding = new Thickness(0);
@@ -345,7 +458,7 @@ public partial class MainWindow : Window
         SidebarNavigationList.Background = null;
         var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
         var style = new Style(typeof(ListBoxItem));
-        style.Setters.Add(new Setter(HeightProperty, 52d));
+        style.Setters.Add(new Setter(HeightProperty, MenuStep));
         style.Setters.Add(new Setter(Control.TemplateProperty, new ControlTemplate(typeof(ListBoxItem)) { VisualTree = presenter }));
         SidebarNavigationList.ItemContainerStyle = style;
         SidebarColumn.MinWidth = 0;
@@ -357,7 +470,6 @@ public partial class MainWindow : Window
         _switchTheme.ToolTip = "Promeni temu";
         foreach (var action in new[] { _switchTheme, _hideMenu })
         {
-            action.Style = SettingsSidebarButton.Style;
             action.SetResourceReference(BackgroundProperty, "ThemeSidebarTileBrush");
             action.SetResourceReference(ForegroundProperty, "ThemeSidebarTextBrush");
             action.BorderThickness = new Thickness(0);
@@ -370,7 +482,7 @@ public partial class MainWindow : Window
             System.Windows.Automation.AutomationProperties.SetName(action, action.ToolTip.ToString()!);
             _quickActions.Children.Add(action);
         }
-        ((StackPanel)SettingsSidebarButton.Parent).Children.Insert(1, _quickActions);
+        ((StackPanel)SidebarBackupInfo.Parent).Children.Insert(0, _quickActions);
         SidebarNavigationList.SelectionChanged += (_, _) => Dispatcher.InvokeAsync(StyleMenuItems, DispatcherPriority.Background);
         if (!PreviewUiCheck)
         {
@@ -517,7 +629,7 @@ public partial class MainWindow : Window
             var height = active && open ? 58d : 48d;
             ResizeTile(tile, margin, height, popped);
             if (!active) continue;
-            ResizeTile(_pill, new Thickness(margin.Left,0,margin.Right - (_sidebarExpanded ? 0 : 160),0),height,popped);
+            ResizeTile(_pill, new Thickness(margin.Left,(MenuStep-height)/2,margin.Right - (_sidebarExpanded ? 0 : 160),0),height,popped);
             byte Light(byte c) => (byte)(c + (255-c)*.4);
             _pill.Background = new LinearGradientBrush(Color.FromArgb(tint.A, Light(tint.R),Light(tint.G),Light(tint.B)),tint,90);
             _pill.BorderThickness = new Thickness(1);
@@ -530,7 +642,7 @@ public partial class MainWindow : Window
             _lastMenuIndex = i;
             double from = _slide.Y;
             _slide.BeginAnimation(TranslateTransform.YProperty,null);
-            _slide.Y = 52 * i;
+            _slide.Y = MenuStep * i;
             if (old < 0 || !Animated) continue;
             _slide.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(from,_slide.Y,SpringTime)
                 { EasingFunction = new SpringCurve { EasingMode = EasingMode.EaseIn }, FillBehavior = FillBehavior.Stop });
@@ -540,14 +652,8 @@ public partial class MainWindow : Window
 
     private void UpdateThemeToggleContent()
     {
-        if (SettingsSidebarButton == null) return;
         _switchTheme.Content = MenuIcon(_themeManager?.IsDarkTheme == true ? "M8,12 A4,4 0 1 0 16,12 A4,4 0 1 0 8,12 M12,2 V4 M12,20 V22 M2,12 H4 M20,12 H22 M5,5 L6.5,6.5 M17.5,17.5 L19,19 M5,19 L6.5,17.5 M17.5,6.5 L19,5" : "M12,3 C10,8 14,14 21,12 C20,24 3,23 3,12 C3,7 7,3 12,3 Z");
         if (_menuPanel != null) Dispatcher.InvokeAsync(StyleMenuItems, DispatcherPriority.Background);
-        SettingsSidebarButton.Content = _sidebarExpanded ? "⚙ Podešavanja" : "⚙";
-        SettingsSidebarButton.Width = _sidebarExpanded ? double.NaN : 48;
-        SettingsSidebarButton.Margin = _sidebarExpanded ? new Thickness(6, 0, 6, 8) : new Thickness(0, 0, 0, 8);
-        SettingsSidebarButton.HorizontalContentAlignment = _sidebarExpanded ? HorizontalAlignment.Left : HorizontalAlignment.Center;
-        SettingsSidebarButton.ToolTip = "Tema, backup i ažuriranje";
         if (SidebarBackupInfo != null)
             SidebarBackupInfo.Visibility = _sidebarExpanded ? Visibility.Visible : Visibility.Collapsed;
     }
