@@ -492,7 +492,7 @@
                                     <Setter Property="Template">
                                         <Setter.Value>
                                             <ControlTemplate TargetType="TabControl">
-                                                <ContentPresenter ContentSource="SelectedContent"/>
+                                                <ContentPresenter Content="{Binding SelectedPage}"/>
                                             </ControlTemplate>
                                         </Setter.Value>
                                     </Setter>
