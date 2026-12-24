@@ -68,6 +68,8 @@ public partial class MainWindow : Window
                     _sidebarExpanded = expanded;
                     ApplyMenu(false);
                     UpdateLayout();
+                    if (_quickActions.Columns != (expanded ? 2 : 1) || _quickActions.Children.Count != 2)
+                        throw new InvalidDataException("Sidebar quick actions");
                     var before = SidebarColumn.ActualWidth;
                     _hideMenu.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     UpdateLayout();
@@ -235,6 +237,8 @@ public partial class MainWindow : Window
 
     private bool _menuHidden;
     private readonly Button _hideMenu = new();
+    private readonly Button _switchTheme = new();
+    private readonly System.Windows.Controls.Primitives.UniformGrid _quickActions = new();
     private Border _menuPanel = null!;
     private bool PreviewUiCheck => Environment.GetCommandLineArgs().Contains("--catalog-check");
     private string MenuFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -245,18 +249,33 @@ public partial class MainWindow : Window
         var dock = (DockPanel)SidebarNavigationList.Parent;
         _menuPanel = (Border)dock.Parent;
         _menuPanel.ClipToBounds = true;
-        _menuPanel.CornerRadius = new CornerRadius(0, 18, 18, 0);
-        _menuPanel.Width = 230;
+        _menuPanel.CornerRadius = new CornerRadius(0, 26, 26, 0);
+        _menuPanel.Padding = new Thickness(6, 12, 6, 10);
+        _menuPanel.Width = 196;
         SidebarColumn.MinWidth = 0;
         SidebarColumn.Width = GridLength.Auto;
-        _hideMenu.Style = SettingsSidebarButton.Style;
-        _hideMenu.SetResourceReference(BackgroundProperty, "ThemeSidebarTileBrush");
-        _hideMenu.SetResourceReference(ForegroundProperty, "ThemeSidebarTextBrush");
-        _hideMenu.BorderThickness = new Thickness(0);
         _hideMenu.ToolTip = "Potpuno sakrij bočni meni";
         _hideMenu.Cursor = Cursors.Hand;
         _hideMenu.Click += (_, _) => { _menuHidden = true; ApplyMenu(true); };
-        ((StackPanel)SettingsSidebarButton.Parent).Children.Insert(0, _hideMenu);
+        _switchTheme.Click += ToggleTheme_Click;
+        _switchTheme.ToolTip = "Promeni temu";
+        foreach (var action in new[] { _switchTheme, _hideMenu })
+        {
+            action.Style = SettingsSidebarButton.Style;
+            action.SetResourceReference(BackgroundProperty, "ThemeSidebarTileBrush");
+            action.SetResourceReference(ForegroundProperty, "ThemeSidebarTextBrush");
+            action.BorderThickness = new Thickness(0);
+            action.Padding = new Thickness(0);
+            action.Margin = new Thickness(4, 3, 4, 5);
+            action.Height = 38;
+            action.FontSize = 19;
+            action.Cursor = Cursors.Hand;
+            action.HorizontalContentAlignment = HorizontalAlignment.Center;
+            System.Windows.Automation.AutomationProperties.SetName(action, action.ToolTip.ToString()!);
+            _quickActions.Children.Add(action);
+        }
+        ((StackPanel)SettingsSidebarButton.Parent).Children.Insert(1, _quickActions);
+        SidebarNavigationList.SelectionChanged += (_, _) => Dispatcher.InvokeAsync(StyleMenuItems, DispatcherPriority.Background);
         if (!PreviewUiCheck)
         {
             try
@@ -294,7 +313,7 @@ public partial class MainWindow : Window
     private void ApplyMenu(bool animate)
     {
         var panel = _menuPanel;
-        var width = _menuHidden ? 0d : _sidebarExpanded ? 230d : 76d;
+        var width = _menuHidden ? 0d : _sidebarExpanded ? 196d : 80d;
         var start = panel.Width;
         var alpha = panel.Opacity;
         panel.BeginAnimation(WidthProperty, null);
@@ -306,10 +325,8 @@ public partial class MainWindow : Window
         SidebarToggleButton.Content = !_menuHidden && _sidebarExpanded ? "‹" : "›";
         SidebarToggleButton.ToolTip = _menuHidden ? "Prikaži bočni meni" : _sidebarExpanded ? "Skupi bočni meni" : "Proširi bočni meni";
         System.Windows.Automation.AutomationProperties.SetName(SidebarToggleButton, SidebarToggleButton.ToolTip.ToString()!);
-        _hideMenu.Content = _sidebarExpanded ? "◧  Sakrij meni" : "◧";
-        _hideMenu.Margin = _sidebarExpanded ? new Thickness(6,0,6,8) : new Thickness(0,0,0,8);
-        _hideMenu.Padding = new Thickness(6,8,6,8);
-        _hideMenu.HorizontalContentAlignment = _sidebarExpanded ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        _quickActions.Columns = _sidebarExpanded ? 2 : 1;
+        _hideMenu.Content = "◧";
         var dock = (DockPanel)panel.Child;
         if (dock.Children[0] is TextBlock brand)
         {
@@ -320,7 +337,7 @@ public partial class MainWindow : Window
         UpdateThemeToggleContent();
         if (!animate || !SystemParameters.ClientAreaAnimation || PreviewUiCheck) return;
         var easing = new CubicEase { EasingMode = EasingMode.EaseInOut };
-        panel.BeginAnimation(WidthProperty, new DoubleAnimation(start, width, TimeSpan.FromMilliseconds(320)) { EasingFunction = easing, FillBehavior = FillBehavior.Stop });
+        panel.BeginAnimation(WidthProperty, new DoubleAnimation(start, width, TimeSpan.FromMilliseconds(400)) { EasingFunction = easing, FillBehavior = FillBehavior.Stop });
         panel.BeginAnimation(OpacityProperty, new DoubleAnimation(alpha, panel.Opacity, TimeSpan.FromMilliseconds(260)) { FillBehavior = FillBehavior.Stop });
     }
 
@@ -335,7 +352,21 @@ public partial class MainWindow : Window
             if (title == null) continue;
 
             if (tile != null)
-                tile.Padding = _sidebarExpanded ? new Thickness(13, 14, 13, 14) : new Thickness(4, 10, 4, 10);
+                {
+                var active = container.IsSelected;
+                var dark = _themeManager.IsDarkTheme;
+                var accent = i % 3 == 0 ? Color.FromRgb(79,111,168) : i % 3 == 1 ? Color.FromRgb(75,127,158) : Color.FromRgb(67,133,128);
+                tile.Background = new SolidColorBrush(Color.FromArgb((byte)(active ? (dark ? 164 : 66) : (dark ? 55 : 23)), accent.R, accent.G, accent.B));
+                tile.CornerRadius = new CornerRadius(15);
+                tile.Padding = _sidebarExpanded ? new Thickness(3, 14, 3, 14) : new Thickness(3, 10, 3, 10);
+                title.SetResourceReference(TextBlock.ForegroundProperty, "ThemeSidebarTextBrush");
+                var target = new Thickness(_sidebarExpanded && !active ? 7 : 2, 2, _sidebarExpanded && !active ? 7 : 2, 2);
+                var from = tile.Margin;
+                tile.Margin = target;
+                if (from != target && SystemParameters.ClientAreaAnimation && !PreviewUiCheck)
+                    tile.BeginAnimation(MarginProperty, new ThicknessAnimation(from, target, TimeSpan.FromMilliseconds(300))
+                        { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop });
+            }
             var fullName = container.DataContext?.GetType().GetProperty("Title")?.GetValue(container.DataContext)?.ToString() ?? title.Text;
             container.ToolTip = fullName;
             if (_sidebarExpanded) title.SetBinding(TextBlock.TextProperty, new Binding("Title"));
@@ -352,14 +383,14 @@ public partial class MainWindow : Window
                     zoom.BeginAnimation(ScaleTransform.ScaleXProperty, effect);
                     zoom.BeginAnimation(ScaleTransform.ScaleYProperty, effect);
                 }
-                tile.MouseEnter += (_, _) => ScaleTo(1.025);
+                tile.MouseEnter += (_, _) => ScaleTo(1.04);
                 tile.MouseLeave += (_, _) => ScaleTo(1);
             }
             title.Width = double.NaN;
             title.FontSize = _sidebarExpanded ? 13 : 25;
             title.TextAlignment = TextAlignment.Center;
             title.HorizontalAlignment = HorizontalAlignment.Center;
-            title.TextWrapping = TextWrapping.NoWrap;
+            title.TextWrapping = _sidebarExpanded ? TextWrapping.Wrap : TextWrapping.NoWrap;
             title.TextTrimming = TextTrimming.None;
         }
     }
@@ -367,6 +398,8 @@ public partial class MainWindow : Window
     private void UpdateThemeToggleContent()
     {
         if (SettingsSidebarButton == null) return;
+        _switchTheme.Content = _themeManager?.IsDarkTheme == true ? "☀" : "☾";
+        if (_menuPanel != null) Dispatcher.InvokeAsync(StyleMenuItems, DispatcherPriority.Background);
         SettingsSidebarButton.Content = _sidebarExpanded ? "⚙ Podešavanja" : "⚙";
         SettingsSidebarButton.Width = _sidebarExpanded ? double.NaN : 48;
         SettingsSidebarButton.Margin = _sidebarExpanded ? new Thickness(6, 0, 6, 8) : new Thickness(0, 0, 0, 8);
