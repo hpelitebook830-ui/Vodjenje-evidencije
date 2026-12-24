@@ -304,7 +304,7 @@
             <Setter Property="Background" Value="{DynamicResource ThemeSurfaceBrush}"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsParanRed}" Value="True">
-                    <Setter Property="Background" Value="#24638EB8"/>
+                    <Setter Property="Background" Value="{DynamicResource ThemeFieldBrush}"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -632,7 +632,32 @@
                                                           Margin="0,0,5,0"
                                                           Padding="5"/>
                                                 <Border Grid.Column="4" Background="{DynamicResource ThemeFieldBrush}" BorderBrush="{DynamicResource ThemeBorderBrush}" BorderThickness="1" CornerRadius="5" Margin="4,3" Padding="4,2" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding VecNarucenoText}" TextWrapping="Wrap" Foreground="{DynamicResource ThemeTextBrush}" VerticalAlignment="Center" HorizontalAlignment="Center" FontWeight="Bold" TextAlignment="Center" ToolTip="Ukupna naručena količina i količina koja još čeka prijem"/>
+                                                    <Grid>
+                                                        <TextBlock Text="{Binding VecNarucenoText}" TextWrapping="Wrap" Foreground="{DynamicResource ThemeTextBrush}" VerticalAlignment="Center" HorizontalAlignment="Center" FontWeight="Bold" TextAlignment="Center">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding LinkSuggestion}" Value="{x:Null}">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                        <Button Command="{Binding ConfirmLinkCommand}" Background="#226598" Foreground="White" Padding="4,2" ToolTip="Predlog iz porudžbina prema dobavljaču i ceni. Kliknite samo ako je materijal tačan.">
+                                                            <Button.Style>
+                                                                <Style TargetType="Button">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding LinkSuggestion}" Value="{x:Null}">
+                                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Button.Style>
+                                                            <TextBlock Text="{Binding LinkSuggestion}" Foreground="White" TextWrapping="Wrap" TextAlignment="Center"/>
+                                                        </Button>
+                                                    </Grid>
                                                 </Border>
                                                 
                                                 <ItemsControl Grid.Column="5" ItemsSource="{Binding Celije}" AlternationCount="2">
