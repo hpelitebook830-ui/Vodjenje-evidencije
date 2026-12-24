@@ -41,17 +41,24 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - name: Publish demo server
-        run: dotnet publish DentalInventory.Api -c Release -r win-x64 --self-contained true -o demo/server
-      - name: Publish isolated WPF client
-        run: dotnet publish DentalInventory.WPF -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o demo/server/desktop
+      - name: Build the Cursor startup project and verify its layout
+        shell: pwsh
+        run: |
+          dotnet build DentalInventory6/DentalInventory6.csproj -c Debug
+          if ($LASTEXITCODE -ne 0) { throw 'Debug build failed' }
+          $debug = 'DentalInventory6/bin/Debug/net10.0-windows/win-x64'
+          if (!(Test-Path "$debug/DentalInventory6.exe") -or !(Test-Path "$debug/desktop/DentalInventory.WPF.exe")) { throw 'Missing F5 output' }
+          & "$debug/DentalInventory6.exe" --preview-check
+          if ($LASTEXITCODE -ne 0) { throw 'Debug preview check failed' }
+      - name: Publish standalone DentalInventory 6.0
+        run: dotnet publish DentalInventory6/DentalInventory6.csproj -c Release -r win-x64 --self-contained true -o demo/server
       - name: Smoke test isolated Windows cluster and receipt API
         shell: pwsh
         run: |
           if (!(Test-Path demo/server/desktop/DentalInventory.WPF.exe)) { throw 'Missing client' }
-          ./demo/server/DentalInventory.Api.exe --demo-check
+          ./demo/server/DentalInventory6.exe --demo-check
           if ($LASTEXITCODE -ne 0) { throw 'Demo check failed' }
-          ./demo/server/DentalInventory.Api.exe --preview-check
+          ./demo/server/DentalInventory6.exe --preview-check
           if ($LASTEXITCODE -ne 0) { throw 'Persistent preview check failed' }
           @'
           @echo off
@@ -59,14 +66,14 @@ jobs:
           echo Probna kopija 5.3 - prijemi se cuvaju odvojeno. Nema sinhronizacije.
           echo Zatvorite DentalInventory 5.3 pre prvog prenosa. Ne zatvarajte ovaj prozor tokom rada.
           pause
-          .\DentalInventory.Api.exe --preview
+          .\DentalInventory6.exe
           if errorlevel 1 pause
           '@ | Set-Content -Encoding ascii demo/POKRENI-TRAJNU-PROBU.cmd
           @'
           @echo off
           cd /d "%~dp0server"
           echo DentalInventory - probni prijem. Ostavite ovaj prozor otvoren dok radite.
-          DentalInventory.Api.exe --demo
+          DentalInventory6.exe --demo
           if errorlevel 1 pause
           '@ | Set-Content -Encoding ascii demo/POKRENI-DEMO.cmd
       - uses: actions/upload-artifact@v4
