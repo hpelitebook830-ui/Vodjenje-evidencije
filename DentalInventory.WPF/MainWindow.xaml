@@ -379,6 +379,7 @@
         <Style x:Key="DashboardCardPurple" TargetType="Border" BasedOn="{StaticResource DashboardCard}"><Setter Property="Background" Value="#F2EDFA"/><Setter Property="Tag" Value="GlassPurple"/></Style>
 
         <Style x:Key="DashboardCardButton" TargetType="Button">
+            <EventSetter Event="Loaded" Handler="DashboardLoaded"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding" Value="0"/>
@@ -391,9 +392,7 @@
                             <ContentPresenter/>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="CardBorder" Property="Opacity" Value="0.88"/>
-                            </Trigger>
+
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="CardBorder" Property="Opacity" Value="0.72"/>
                             </Trigger>
@@ -1041,42 +1040,44 @@
                     <UniformGrid Grid.Row="1" Rows="1" Columns="8" Margin="0,0,0,15">
                         <Button Style="{StaticResource DashboardCardButton}" Tag="All" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="All" ToolTip="Prikaži sve materijale">
                             <Border Style="{StaticResource DashboardCardBlue}">
-                                <Grid><Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="Ukupno materijala" Grid.Row="0" Style="{StaticResource DashboardLabel}" TextWrapping="Wrap" VerticalAlignment="Top"/><TextBlock Text="{Binding UkupnoMaterijala}" Grid.Row="1" Style="{StaticResource DashboardNumber}" VerticalAlignment="Bottom"/></Grid>
+                                <Grid><Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="Ukupno materijala" Grid.Row="0" Style="{StaticResource DashboardLabel}" TextWrapping="Wrap" VerticalAlignment="Top"/><TextBlock Text="{Binding UkupnoMaterijala, NotifyOnTargetUpdated=True}" Grid.Row="1" Style="{StaticResource DashboardNumber}" VerticalAlignment="Bottom"/></Grid>
                             </Border>
                         </Button>
                         <Button Style="{StaticResource DashboardCardButton}" Tag="Enough" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="Enough" ToolTip="Prikaži materijale sa dovoljnom zalihom">
                             <Border Style="{StaticResource DashboardCardGreen}">
-                                <Grid><Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="Dovoljno na zalihama" Grid.Row="0" Style="{StaticResource DashboardLabel}" Foreground="#2E7D32" TextWrapping="Wrap" VerticalAlignment="Top"/><TextBlock Text="{Binding DovoljnoNaZalihama}" Grid.Row="1" Style="{StaticResource DashboardNumber}" Foreground="#2E7D32" VerticalAlignment="Bottom"/></Grid>
+                                <Grid><Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="Dovoljno na zalihama" Grid.Row="0" Style="{StaticResource DashboardLabel}" Foreground="#2E7D32" TextWrapping="Wrap" VerticalAlignment="Top"/><TextBlock Text="{Binding DovoljnoNaZalihama, NotifyOnTargetUpdated=True}" Grid.Row="1" Style="{StaticResource DashboardNumber}" Foreground="#2E7D32" VerticalAlignment="Bottom"/></Grid>
                             </Border>
                         </Button>
                         <Button Style="{StaticResource DashboardCardButton}" Tag="Near" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="Near" ToolTip="Prikaži materijale pri kraju">
                             <Border Style="{StaticResource DashboardCardOrange}">
-                                <Grid><Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="Pri kraju" Grid.Row="0" Style="{StaticResource DashboardLabel}" Foreground="#EF6C00" VerticalAlignment="Top"/><TextBlock Text="{Binding PriKrajuNaZalihama}" Grid.Row="1" Style="{StaticResource DashboardNumber}" Foreground="#EF6C00" VerticalAlignment="Bottom"/></Grid>
+                                <Grid><Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="Pri kraju" Grid.Row="0" Style="{StaticResource DashboardLabel}" Foreground="#EF6C00" VerticalAlignment="Top"/><TextBlock Text="{Binding PriKrajuNaZalihama, NotifyOnTargetUpdated=True}" Grid.Row="1" Style="{StaticResource DashboardNumber}" Foreground="#EF6C00" VerticalAlignment="Bottom"/></Grid>
                             </Border>
                         </Button>
                         <Button Style="{StaticResource DashboardCardButton}" Tag="Low" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="Low" ToolTip="Prikaži materijale ispod minimuma">
                             <Border Style="{StaticResource DashboardCardRed}">
-                                <Grid><Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="Nedovoljno na zalihama" Grid.Row="0" Style="{StaticResource DashboardLabel}" Foreground="#C62828" TextWrapping="Wrap" VerticalAlignment="Top"/><TextBlock Text="{Binding NedovoljnoNaZalihama}" Grid.Row="1" Style="{StaticResource DashboardNumber}" Foreground="#C62828" VerticalAlignment="Bottom"/></Grid>
+                                <Grid><Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="Nedovoljno na zalihama" Grid.Row="0" Style="{StaticResource DashboardLabel}" Foreground="#C62828" TextWrapping="Wrap" VerticalAlignment="Top"/><TextBlock Text="{Binding NedovoljnoNaZalihama, NotifyOnTargetUpdated=True}" Grid.Row="1" Style="{StaticResource DashboardNumber}" Foreground="#C62828" VerticalAlignment="Bottom"/></Grid>
                             </Border>
                         </Button>
                         <Button Style="{StaticResource DashboardCardButton}" Tag="Pending" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="Pending" ToolTip="Prikaži materijale koji su već naručeni">
                             <Border Style="{StaticResource DashboardCardOrange}">
-                                <Grid><Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="U toku narudžbina" Grid.Row="0" Style="{StaticResource DashboardLabel}" TextWrapping="Wrap" VerticalAlignment="Top"/><TextBlock Text="{Binding UTokuNarudzbi}" Grid.Row="1" Style="{StaticResource DashboardNumber}" VerticalAlignment="Bottom"/></Grid>
+                                <Grid><Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="U toku narudžbina" Grid.Row="0" Style="{StaticResource DashboardLabel}" TextWrapping="Wrap" VerticalAlignment="Top"/><TextBlock Text="{Binding UTokuNarudzbi, NotifyOnTargetUpdated=True}" Grid.Row="1" Style="{StaticResource DashboardNumber}" VerticalAlignment="Bottom"/></Grid>
                             </Border>
                         </Button>
                         <Button Style="{StaticResource DashboardCardButton}" Tag="Reorder" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="Reorder" ToolTip="Prikaži materijale za naručivanje">
                             <Border Style="{StaticResource DashboardCardBlue}">
-                                <Grid><Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="Za poručivanje" Grid.Row="0" Style="{StaticResource DashboardLabel}" TextWrapping="Wrap" VerticalAlignment="Top"/><TextBlock Text="{Binding Warnings.Count}" Grid.Row="1" Style="{StaticResource DashboardNumber}" VerticalAlignment="Bottom"/></Grid>
+                                <Grid><Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="Za poručivanje" Grid.Row="0" Style="{StaticResource DashboardLabel}" TextWrapping="Wrap" VerticalAlignment="Top"/><TextBlock Text="{Binding Warnings.Count, NotifyOnTargetUpdated=True}" Grid.Row="1" Style="{StaticResource DashboardNumber}" VerticalAlignment="Bottom"/></Grid>
                             </Border>
                         </Button>
                         <Button Style="{StaticResource DashboardCardButton}" Tag="NoMinimum" Command="{Binding FiltrirajKarticomCommand}" CommandParameter="NoMinimum" ToolTip="Prikaži materijale bez podešenog minimuma">
                             <Border Style="{StaticResource DashboardCardPurple}">
-                                <Grid><Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="Bez minimuma" Grid.Row="0" Style="{StaticResource DashboardLabel}" TextWrapping="Wrap" VerticalAlignment="Top"/><TextBlock Text="{Binding BezMinimumaCount}" Grid.Row="1" Style="{StaticResource DashboardNumber}" VerticalAlignment="Bottom"/></Grid>
+                                <Grid><Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="Bez minimuma" Grid.Row="0" Style="{StaticResource DashboardLabel}" TextWrapping="Wrap" VerticalAlignment="Top"/><TextBlock Text="{Binding BezMinimumaCount, NotifyOnTargetUpdated=True}" Grid.Row="1" Style="{StaticResource DashboardNumber}" VerticalAlignment="Bottom"/></Grid>
                             </Border>
                         </Button>
-                        <Border Style="{StaticResource DashboardCardPurple}">
-                            <Grid><Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="Poslednji prijem" Grid.Row="0" Style="{StaticResource DashboardLabel}" TextWrapping="Wrap" VerticalAlignment="Top"/><TextBlock Text="{Binding PoslednjaNarudzbina, Converter={StaticResource DateDisplayConverter}}" Grid.Row="1" FontSize="18" FontWeight="Bold" Foreground="#1F3A60" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis"/></Grid>
+                        <Button Style="{StaticResource DashboardCardButton}" Tag="Last" Click="LastReceipt_Click" ToolTip="Prikaži prijeme za ovaj datum">
+                            <Border Style="{StaticResource DashboardCardPurple}">
+                            <Grid><Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition Height="*"/></Grid.RowDefinitions><TextBlock Text="Poslednji prijem" Grid.Row="0" Style="{StaticResource DashboardLabel}" TextWrapping="Wrap" VerticalAlignment="Top"/><TextBlock Text="{Binding PoslednjaNarudzbina, NotifyOnTargetUpdated=True, Converter={StaticResource DateDisplayConverter}}" Grid.Row="1" FontSize="18" FontWeight="Bold" Foreground="#1F3A60" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis"/></Grid>
                         </Border>
+                        </Button>
                     </UniformGrid>
 
                     <Border Grid.Row="2" BorderBrush="#DCE3EA" BorderThickness="1" CornerRadius="5">
@@ -1462,10 +1463,6 @@
                     <TextBlock DockPanel.Dock="Top" Text="DENTAL INVENTORY" Foreground="{DynamicResource ThemeSidebarTextBrush}"
                                FontSize="11" FontWeight="Bold" Margin="10,12,8,8"/>
                     <StackPanel DockPanel.Dock="Bottom" Margin="0,0,0,2">
-                        <Button x:Name="SettingsSidebarButton" Content="⚙ Podešavanja" Click="Settings_Click"
-                                Margin="6,0,6,8" Padding="10,8" HorizontalContentAlignment="Left"
-                                Background="{DynamicResource ThemeSidebarTileBrush}" Foreground="{DynamicResource ThemeSidebarTextBrush}" BorderThickness="0"
-                                Cursor="Hand" ToolTip="Tema, backup i ažuriranje"/>
                         <TextBlock x:Name="SidebarBackupInfo" Text="{Binding BackupInfo}" Foreground="{DynamicResource ThemeSidebarTextBrush}"
                                    Opacity="0.78" FontSize="10" TextWrapping="Wrap" Margin="8,0,8,6"/>
                     </StackPanel>
