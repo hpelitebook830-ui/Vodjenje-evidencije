@@ -236,39 +236,77 @@ public partial class MainWindow : Window
     }
 
     private bool _menuHidden;
-    private readonly System.Windows.Controls.Primitives.Popup _menuFlyout = new()
-    {
-        AllowsTransparency = true,
-        Placement = System.Windows.Controls.Primitives.PlacementMode.Relative,
-        StaysOpen = true
-    };
+    private readonly Button _pinMenu = new() { Height = 44, Margin = new Thickness(0,0,0,12), Cursor = Cursors.Hand };
+    private readonly Border _pill = new() { Height = 48, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, RenderTransformOrigin = new Point(.5,.5) };
+    private readonly ScaleTransform _drop = new();
+    private readonly ScaleTransform _hover = new();
+    private readonly TranslateTransform _slide = new();
     private int _lastMenuIndex = -1;
+    private bool Animated => SystemParameters.ClientAreaAnimation && !PreviewUiCheck;
+    private static readonly TimeSpan SpringTime = TimeSpan.FromMilliseconds(550);
 
-    private void PreviewMenuItem(Border tile, ListBoxItem item, TextBlock title)
+    private sealed class SpringCurve : EasingFunctionBase
     {
-        if (_sidebarExpanded || _menuHidden || PreviewUiCheck) return;
-        _menuFlyout.IsOpen = false;
-        var label = new TextBlock { Foreground = title.Foreground, FontSize = 13, FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-        label.SetBinding(TextBlock.TextProperty, new Binding("Title") { Source = item.DataContext });
-        var frame = new Border { Background = _menuPanel.Background, CornerRadius = tile.CornerRadius,
-            Height = tile.ActualHeight, Width = 196, Cursor = Cursors.Hand, ClipToBounds = true,
-            Child = new Border { Background = tile.Background, CornerRadius = tile.CornerRadius, Child = label } };
-        frame.MouseLeftButtonDown += (_, e) =>
+        protected override double EaseInCore(double time)
         {
-            e.Handled = true;
-            _menuFlyout.IsOpen = false;
-            item.IsSelected = true;
-            item.Focus();
-        };
-        frame.MouseLeave += (_, _) => { if (!tile.IsMouseOver) _menuFlyout.IsOpen = false; };
-        _menuFlyout.PlacementTarget = tile;
-        _menuFlyout.Child = frame;
-        _menuFlyout.IsOpen = true;
-        if (SystemParameters.ClientAreaAnimation)
-            frame.BeginAnimation(WidthProperty, new DoubleAnimation(tile.ActualWidth, 196, TimeSpan.FromMilliseconds(300))
+            static double Curve(double t, double a, double b) => 3*(1-t)*(1-t)*t*a + 3*(1-t)*t*t*b + t*t*t;
+            double low = 0, high = 1;
+            for (int i = 0; i < 24; i++)
+            {
+                double mid = (low + high) / 2;
+                if (Curve(mid, .34, .5) < time) low = mid; else high = mid;
+            }
+            return Curve(low, 1.45, 1);
+        }
+        protected override Freezable CreateInstanceCore() => new SpringCurve();
+    }
+
+    private static void Bounce(ScaleTransform scale, double rest, double peak, bool moving)
+    {
+        void Run(DependencyProperty property, double first, double second)
+        {
+            var frames = new DoubleAnimationUsingKeyFrames { Duration = SpringTime, FillBehavior = FillBehavior.Stop };
+            var ease = new SineEase { EasingMode = EasingMode.EaseInOut };
+            foreach (var (value, at) in new[] { (first,.35), (second,.7), (rest,1d) })
+                frames.KeyFrames.Add(new EasingDoubleKeyFrame(value, KeyTime.FromPercent(at), ease));
+            scale.SetValue(property, rest);
+            scale.BeginAnimation(property, frames);
+        }
+        Run(ScaleTransform.ScaleYProperty, peak, moving ? .9 : .92);
+        Run(ScaleTransform.ScaleXProperty, moving ? .9 : .92, moving ? 1.04 : 1.06);
+    }
+
+    private void Tween(IAnimatable target, DependencyProperty property, double value, int ms)
+    {
+        var obj = (DependencyObject)target;
+        var from = (double)obj.GetValue(property);
+        target.BeginAnimation(property, null);
+        obj.SetValue(property, value);
+        if (Animated && double.IsFinite(from) && from != value)
+            target.BeginAnimation(property, new DoubleAnimation(from, value, TimeSpan.FromMilliseconds(ms))
                 { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop });
     }
+
+    private void ResizeTile(Border tile, Thickness margin, double height, bool popped)
+    {
+        var from = tile.Margin;
+        tile.BeginAnimation(MarginProperty, null);
+        tile.Margin = margin;
+        if (Animated && from != margin)
+            tile.BeginAnimation(MarginProperty, new ThicknessAnimation(from, margin, popped ? SpringTime : TimeSpan.FromMilliseconds(300))
+                { EasingFunction = popped ? new SpringCurve { EasingMode = EasingMode.EaseIn } : new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop });
+        tile.CornerRadius = new CornerRadius(height/2);
+        Tween(tile, HeightProperty, height, 300);
+    }
+
+    private static System.Windows.Shapes.Path MenuIcon(string path)
+    {
+        var icon = new System.Windows.Shapes.Path { Data = Geometry.Parse(path), Width = 24, Height = 24, StrokeThickness = 1.7,
+            StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
+        icon.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "ThemeSidebarTextBrush");
+        return icon;
+    }
+
     private readonly Button _hideMenu = new();
     private readonly Button _switchTheme = new();
     private readonly System.Windows.Controls.Primitives.UniformGrid _quickActions = new();
@@ -281,16 +319,37 @@ public partial class MainWindow : Window
     {
         var dock = (DockPanel)SidebarNavigationList.Parent;
         _menuPanel = (Border)dock.Parent;
-        Deactivated += (_, _) => _menuFlyout.IsOpen = false;
-        LocationChanged += (_, _) => _menuFlyout.IsOpen = false;
-        SizeChanged += (_, _) => _menuFlyout.IsOpen = false;
-        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) _menuFlyout.IsOpen = false; };
-        _menuPanel.ClipToBounds = true;
-        _menuPanel.CornerRadius = new CornerRadius(0, 26, 26, 0);
-        _menuPanel.Padding = new Thickness(6, 12, 6, 10);
-        _menuPanel.Width = 196;
+        Panel.SetZIndex(_menuPanel, 5);
+        Grid.SetColumnSpan(_menuPanel, 3);
+        _menuPanel.HorizontalAlignment = HorizontalAlignment.Left;
+        _menuPanel.CornerRadius = new CornerRadius(30);
+        _menuPanel.Margin = new Thickness(8);
+        _menuPanel.Padding = new Thickness(10);
+        dock.Children.RemoveAt(0);
+        DockPanel.SetDock(_pinMenu, Dock.Top);
+        _pinMenu.Style = SettingsSidebarButton.Style;
+        _pinMenu.SetResourceReference(BackgroundProperty, "ThemeSidebarTileBrush");
+        _pinMenu.SetResourceReference(ForegroundProperty, "ThemeSidebarTextBrush");
+        _pinMenu.Padding = new Thickness(0);
+        _pinMenu.Click += ToggleSidebar_Click;
+        dock.Children.Insert(0, _pinMenu);
+        dock.Children.Remove(SidebarNavigationList);
+        var layer = new Grid();
+        _pill.RenderTransform = new TransformGroup { Children = { _drop, _hover, _slide } };
+        layer.Children.Add(_pill);
+        layer.Children.Add(SidebarNavigationList);
+        dock.Children.Add(layer);
+        // Only the tiles should intercept clicks over the data area.
+        SidebarNavigationList.Template = new ControlTemplate(typeof(ListBox)) { VisualTree = new FrameworkElementFactory(typeof(ItemsPresenter)) };
+        SidebarNavigationList.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(StackPanel)));
+        SidebarNavigationList.Background = null;
+        var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
+        var style = new Style(typeof(ListBoxItem));
+        style.Setters.Add(new Setter(HeightProperty, 52d));
+        style.Setters.Add(new Setter(Control.TemplateProperty, new ControlTemplate(typeof(ListBoxItem)) { VisualTree = presenter }));
+        SidebarNavigationList.ItemContainerStyle = style;
         SidebarColumn.MinWidth = 0;
-        SidebarColumn.Width = GridLength.Auto;
+        if (!PreviewUiCheck) _sidebarExpanded = false;
         _hideMenu.ToolTip = "Potpuno sakrij bočni meni";
         _hideMenu.Cursor = Cursors.Hand;
         _hideMenu.Click += (_, _) => { _menuHidden = true; ApplyMenu(true); };
@@ -349,7 +408,11 @@ public partial class MainWindow : Window
 
     private void ApplyMenu(bool animate)
     {
-        _menuFlyout.IsOpen = false;
+        SidebarColumn.Width = new GridLength(_menuHidden ? 0 : _sidebarExpanded ? 216 : 100);
+        SidebarToggleButton.Visibility = _menuHidden ? Visibility.Visible : Visibility.Collapsed;
+        ((Grid)_menuPanel.Parent).ColumnDefinitions[1].Width = new GridLength(_menuHidden ? 34 : 0);
+        _menuPanel.ClipToBounds = _menuHidden;
+        SidebarNavigationList.Margin = new Thickness(0,0,_sidebarExpanded ? 0 : -160,0);
         var panel = _menuPanel;
         var width = _menuHidden ? 0d : _sidebarExpanded ? 196d : 80d;
         var start = panel.Width;
@@ -358,19 +421,20 @@ public partial class MainWindow : Window
         panel.BeginAnimation(OpacityProperty, null);
         panel.Width = width;
         panel.Opacity = _menuHidden ? 0 : 1;
-        panel.IsEnabled = !_menuHidden;
+        panel.IsEnabled = panel.IsHitTestVisible = !_menuHidden;
         if (_menuHidden) SidebarToggleButton.Focus();
         SidebarToggleButton.Content = !_menuHidden && _sidebarExpanded ? "‹" : "›";
         SidebarToggleButton.ToolTip = _menuHidden ? "Prikaži bočni meni" : _sidebarExpanded ? "Skupi bočni meni" : "Proširi bočni meni";
         System.Windows.Automation.AutomationProperties.SetName(SidebarToggleButton, SidebarToggleButton.ToolTip.ToString()!);
         _quickActions.Columns = _sidebarExpanded ? 2 : 1;
-        _hideMenu.Content = "◧";
-        var dock = (DockPanel)panel.Child;
-        if (dock.Children[0] is TextBlock brand)
-        {
-            brand.Text = _sidebarExpanded ? "DENTAL INVENTORY" : "DI";
-            brand.TextAlignment = _sidebarExpanded ? TextAlignment.Left : TextAlignment.Center;
-        }
+        _hideMenu.Content = MenuIcon("M3,4 H21 V20 H3 Z M9,4 V20 M16,9 L13,12 16,15");
+        var header = new StackPanel { Orientation = Orientation.Horizontal };
+        header.Children.Add(MenuIcon("M17,6 L11,12 17,18 M11,6 L5,12 11,18"));
+        if (_sidebarExpanded) header.Children.Add(new TextBlock { Text = "Inventar", FontSize = 16, Margin = new Thickness(10,0,0,0), VerticalAlignment = VerticalAlignment.Center });
+        else header.RenderTransform = new ScaleTransform(-1,1,12,12);
+        _pinMenu.Content = header;
+        _pinMenu.ToolTip = _sidebarExpanded ? "Otkači meni" : "Zakači meni da ostane otvoren";
+        System.Windows.Automation.AutomationProperties.SetName(_pinMenu, (string)_pinMenu.ToolTip);
         StyleMenuItems();
         UpdateThemeToggleContent();
         if (!animate || !SystemParameters.ClientAreaAnimation || PreviewUiCheck) return;
@@ -381,88 +445,103 @@ public partial class MainWindow : Window
 
     private void StyleMenuItems()
     {
-        for (var i = 0; i < SidebarNavigationList.Items.Count; i++)
+        var dark = _themeManager.IsDarkTheme;
+        _pill.Visibility = SidebarNavigationList.SelectedIndex < 0 ? Visibility.Hidden : Visibility.Visible;
+        for (int i = 0; i < SidebarNavigationList.Items.Count; i++)
         {
-            if (SidebarNavigationList.ItemContainerGenerator.ContainerFromIndex(i) is not ListBoxItem container)
-                continue;
-            var title = FindVisualChild<TextBlock>(container, "NavTitleText");
+            if (SidebarNavigationList.ItemContainerGenerator.ContainerFromIndex(i) is not ListBoxItem container) continue;
             var tile = FindVisualChild<Border>(container, "NavTile");
-            if (title == null) continue;
-
-            if (tile != null)
-                {
-                var active = container.IsSelected;
-                var dark = _themeManager.IsDarkTheme;
-                var accent = i % 3 == 0 ? Color.FromRgb(79,111,168) : i % 3 == 1 ? Color.FromRgb(75,127,158) : Color.FromRgb(67,133,128);
-                tile.Background = new SolidColorBrush(Color.FromArgb((byte)(active ? (dark ? 164 : 66) : (dark ? 55 : 23)), accent.R, accent.G, accent.B));
-                tile.CornerRadius = new CornerRadius(15);
-                tile.Padding = _sidebarExpanded ? new Thickness(3, 14, 3, 14) : new Thickness(3, 10, 3, 10);
-                title.SetResourceReference(TextBlock.ForegroundProperty, "ThemeSidebarTextBrush");
-                var target = new Thickness(_sidebarExpanded && !active ? 7 : 2, 2, _sidebarExpanded && !active ? 7 : 2, 2);
-                var from = tile.Margin;
-                tile.Margin = target;
-                if (from != target && SystemParameters.ClientAreaAnimation && !PreviewUiCheck)
-                    tile.BeginAnimation(MarginProperty, new ThicknessAnimation(from, target, TimeSpan.FromMilliseconds(300))
-                        { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop });
-            }
+            var title = FindVisualChild<TextBlock>(container, "NavTitleText");
+            if (tile == null || title == null) continue;
             var fullName = container.DataContext?.GetType().GetProperty("Title")?.GetValue(container.DataContext)?.ToString() ?? title.Text;
-            container.ToolTip = _sidebarExpanded ? fullName : null;
-            if (_sidebarExpanded) title.SetBinding(TextBlock.TextProperty, new Binding("Title"));
-            else title.Text = fullName.Split(' ', 2)[0];
-            if (tile != null && tile.RenderTransform is not ScaleTransform)
+            var parts = fullName.Split(' ', 2);
+            System.Windows.Automation.AutomationProperties.SetName(container, parts[^1]);
+            var active = container.IsSelected;
+            var popped = !_sidebarExpanded && !_menuHidden && !PreviewUiCheck && tile.IsMouseOver;
+            var open = popped || _sidebarExpanded;
+            var accent = i % 3 == 0 ? Color.FromRgb(79,111,168) : i % 3 == 1 ? Color.FromRgb(75,127,158) : Color.FromRgb(67,133,128);
+            var path = parts[0] switch
             {
-                tile.RenderTransformOrigin = new Point(0.5, 0.5);
-                var zoom = new ScaleTransform(1, 1);
+                "🧭" or "📊" => "M4,12 H8 V20 H4 Z M10,4 H14 V20 H10 Z M16,9 H20 V20 H16 Z",
+                "📋" => "M9,5 H5 V21 H19 V5 H15 M9,3 H15 V7 H9 Z M9,12 H15 M9,16 H15",
+                "📦" => "M12,3 L21,7.5 V16.5 L12,21 3,16.5 V7.5 Z M3,7.5 L12,12 21,7.5 M12,12 V21",
+                "🛒" => "M3,4 H6 L8,15 H18 L21,7 H7 M9,19 A1,1 0 1 0 11,19 A1,1 0 1 0 9,19 M16,19 A1,1 0 1 0 18,19 A1,1 0 1 0 16,19",
+                _ => "M3,10 L12,3 21,10 V21 H15 V14 H9 V21 H3 Z"
+            };
+            if (tile.Child == title)
+            {
+                tile.Child = null;
+                var stack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                var symbol = MenuIcon(path);
+                stack.Children.Add(symbol);
+                stack.Children.Add(title);
+                tile.Child = stack;
+                var zoom = new ScaleTransform();
+                var shift = new TranslateTransform();
+                tile.RenderTransformOrigin = new Point(.5,.5);
                 tile.RenderTransform = zoom;
-                void ScaleTo(double value)
+                symbol.RenderTransform = shift;
+                void Hover(bool over)
                 {
-                    if (!SystemParameters.ClientAreaAnimation) return;
-                    var effect = new DoubleAnimation(value, TimeSpan.FromMilliseconds(140));
-                    zoom.BeginAnimation(ScaleTransform.ScaleXProperty, effect);
-                    zoom.BeginAnimation(ScaleTransform.ScaleYProperty, effect);
+                    var scale = over ? 1.04 : 1;
+                    Tween(zoom, ScaleTransform.ScaleXProperty, scale, 140);
+                    Tween(zoom, ScaleTransform.ScaleYProperty, scale, 140);
+                    Tween(shift, TranslateTransform.XProperty, over ? 3 : 0, 180);
+                    StyleMenuItems();
+                    if (!over || _sidebarExpanded || _menuHidden || !Animated) return;
+                    Bounce(zoom, 1.04, 1.22, false);
+                    if (container.IsSelected) Bounce(_drop, 1, 1.22, false);
+                    title.BeginAnimation(OpacityProperty, new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(300)) { FillBehavior = FillBehavior.Stop });
                 }
-                tile.MouseEnter += (_, _) => { ScaleTo(1.04); PreviewMenuItem(tile, container, title); };
-                tile.MouseLeave += (_, _) =>
-                {
-                    ScaleTo(1);
-                    Dispatcher.InvokeAsync(() =>
-                    {
-                        if (_menuFlyout.PlacementTarget == tile && !tile.IsMouseOver && _menuFlyout.Child?.IsMouseOver != true)
-                            _menuFlyout.IsOpen = false;
-                    }, DispatcherPriority.ContextIdle);
-                };
+                tile.MouseEnter += (_,_) => Hover(true);
+                tile.MouseLeave += (_,_) => Hover(false);
             }
-            if (container.IsSelected && tile?.RenderTransform is ScaleTransform selected && i != _lastMenuIndex)
-            {
-                var distance = Math.Abs(i - _lastMenuIndex);
-                if (_lastMenuIndex >= 0 && SystemParameters.ClientAreaAnimation && !PreviewUiCheck)
-                {
-                    void Stretch(DependencyProperty property, double peak, double rebound)
-                    {
-                        var frames = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(600), FillBehavior = FillBehavior.Stop };
-                        var ease = new SineEase { EasingMode = EasingMode.EaseInOut };
-                        foreach (var (at, value) in new[] { (0d, 1d), (0.32, peak), (0.7, rebound), (1d, 1d) })
-                            frames.KeyFrames.Add(new EasingDoubleKeyFrame(value, KeyTime.FromPercent(at), ease));
-                        selected.BeginAnimation(property, frames);
-                    }
-                    Stretch(ScaleTransform.ScaleYProperty, Math.Min(1.25, 1.1 + distance * 0.05), 0.94);
-                    Stretch(ScaleTransform.ScaleXProperty, 0.93, 1.03);
-                }
-                _lastMenuIndex = i;
-            }
-            title.Width = double.NaN;
-            title.FontSize = _sidebarExpanded ? 13 : 25;
-            title.TextAlignment = TextAlignment.Center;
-            title.HorizontalAlignment = HorizontalAlignment.Center;
-            title.TextWrapping = _sidebarExpanded ? TextWrapping.Wrap : TextWrapping.NoWrap;
-            title.TextTrimming = TextTrimming.None;
+            if (tile.Child is not StackPanel content) continue;
+            var icon = (System.Windows.Shapes.Path)content.Children[0];
+            icon.Width = icon.Height = active ? 26 : 24;
+            icon.Fill = new SolidColorBrush(Color.FromArgb(46,accent.R,accent.G,accent.B));
+            content.HorizontalAlignment = open ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+            title.Text = parts[^1];
+            title.Margin = new Thickness(8,0,0,0);
+            title.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            title.FontSize = active ? 16 : 13;
+            title.MaxWidth = popped ? 150 : active ? 118 : 106;
+            title.SetResourceReference(TextBlock.ForegroundProperty, "ThemeSidebarTextBrush");
+            tile.Padding = open ? new Thickness(active ? 14 : 10,0,4,0) : new Thickness(0);
+            var surface = (_menuPanel.Background as SolidColorBrush)?.Color ?? (dark ? Colors.Black : Colors.White);
+            byte Mix(byte a, byte s) => (byte)(s + (a-s)*(active ? .45 : .3));
+            var tint = popped ? Color.FromArgb(235,Mix(accent.R,surface.R),Mix(accent.G,surface.G),Mix(accent.B,surface.B)) :
+                Color.FromArgb((byte)(active ? (dark ? 164 : 66) : tile.IsMouseOver ? 70 : (dark ? 55 : 23)),accent.R,accent.G,accent.B);
+            tile.Background = active ? Brushes.Transparent : new SolidColorBrush(tint);
+            var margin = popped ? new Thickness(3,0,2,0) : !_sidebarExpanded ? new Thickness(3,0,161,0) : active ? new Thickness(0) : new Thickness(10,0,10,0);
+            var height = active && open ? 58d : 48d;
+            ResizeTile(tile, margin, height, popped);
+            if (!active) continue;
+            ResizeTile(_pill, new Thickness(margin.Left,0,margin.Right - (_sidebarExpanded ? 0 : 160),0),height,popped);
+            byte Light(byte c) => (byte)(c + (255-c)*.4);
+            _pill.Background = new LinearGradientBrush(Color.FromArgb(tint.A, Light(tint.R),Light(tint.G),Light(tint.B)),tint,90);
+            _pill.BorderThickness = new Thickness(1);
+            _pill.BorderBrush = new LinearGradientBrush(Color.FromArgb(210,255,255,255),Color.FromArgb(60,255,255,255),90);
+            _pill.Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = accent, BlurRadius = 16, ShadowDepth = 0, Opacity = .28 };
+            Tween(_hover, ScaleTransform.ScaleXProperty, tile.IsMouseOver ? 1.04 : 1, 140);
+            Tween(_hover, ScaleTransform.ScaleYProperty, tile.IsMouseOver ? 1.04 : 1, 140);
+            if (i == _lastMenuIndex) continue;
+            var old = _lastMenuIndex;
+            _lastMenuIndex = i;
+            double from = _slide.Y;
+            _slide.BeginAnimation(TranslateTransform.YProperty,null);
+            _slide.Y = 52 * i;
+            if (old < 0 || !Animated) continue;
+            _slide.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(from,_slide.Y,SpringTime)
+                { EasingFunction = new SpringCurve { EasingMode = EasingMode.EaseIn }, FillBehavior = FillBehavior.Stop });
+            Bounce(_drop,1,1+Math.Min(.6, Math.Abs(i-old)*.25),true);
         }
     }
 
     private void UpdateThemeToggleContent()
     {
         if (SettingsSidebarButton == null) return;
-        _switchTheme.Content = _themeManager?.IsDarkTheme == true ? "☀" : "☾";
+        _switchTheme.Content = MenuIcon(_themeManager?.IsDarkTheme == true ? "M8,12 A4,4 0 1 0 16,12 A4,4 0 1 0 8,12 M12,2 V4 M12,20 V22 M2,12 H4 M20,12 H22 M5,5 L6.5,6.5 M17.5,17.5 L19,19 M5,19 L6.5,17.5 M17.5,6.5 L19,5" : "M12,3 C10,8 14,14 21,12 C20,24 3,23 3,12 C3,7 7,3 12,3 Z");
         if (_menuPanel != null) Dispatcher.InvokeAsync(StyleMenuItems, DispatcherPriority.Background);
         SettingsSidebarButton.Content = _sidebarExpanded ? "⚙ Podešavanja" : "⚙";
         SettingsSidebarButton.Width = _sidebarExpanded ? double.NaN : 48;
