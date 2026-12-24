@@ -231,6 +231,7 @@ internal sealed class ServerReceiptWindow : Window
             var stock = new PreviewStock(http, catalog);
             await stock.Load();
             var pricing = await ServerMatrix.Open(http, catalog);
+        if (!check) await pricing.Recover(catalog);
             services.AddSingleton<IInventoryService>(stock);
             services.AddSingleton<IProcurementOrderService>(stock);
             services.AddSingleton<IPriceMatrixService>(pricing);
@@ -243,7 +244,7 @@ internal sealed class ServerReceiptWindow : Window
             var dialog = provider.GetRequiredService<MainWindow>();
             dialog.Language = System.Windows.Markup.XmlLanguage.GetLanguage("sr-Latn-RS");
             dialog.Title = "DentalInventory 6.0 • PostgreSQL • Probna baza";
-            var section = (MainSectionViewModel)main.Tabs.Single();
+            var section = main.Tabs.OfType<MainSectionViewModel>().Single(t => t.Pages.OfType<KatalogViewModel>().Any());
             var incoming = new WarehousePage(catalog, stock, true);
             var outgoing = new WarehousePage(catalog, stock, false);
             purchasing.Title = "🛒 Nabavka i magacin";
@@ -258,7 +259,9 @@ internal sealed class ServerReceiptWindow : Window
             presenter.SetValue(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch);
             presenter.SetValue(Control.VerticalContentAlignmentProperty, VerticalAlignment.Stretch);
             dialog.Resources[new DataTemplateKey(typeof(WarehousePage))] = new DataTemplate(typeof(WarehousePage)) { VisualTree = presenter };
-            main.Tabs.Insert(0, overviewSection);
+            main.Tabs.Clear();
+        main.Tabs.Add(section);
+        main.Tabs.Insert(0, overviewSection);
             main.Tabs.Insert(1, purchasing);
 
             basket.SubmitBatchAsync = async batch =>
@@ -283,9 +286,9 @@ internal sealed class ServerReceiptWindow : Window
                 finally { dialog.IsEnabled = true; }
             };
             dialog.Closing += (_, e) => { if (stock.Busy || pricing.Busy || !dialog.IsEnabled) e.Cancel = true; };
-            if (!check)
-            {
-                main.SelectedTab = overviewSection;
+            main.SelectedTab = overviewSection;
+        if (!check)
+        {
                 System.Windows.Application.Current.MainWindow = dialog;
                 dialog.ShowDialog();
                 return;
@@ -294,7 +297,17 @@ internal sealed class ServerReceiptWindow : Window
             dialog.Show();
             await dialog.Dispatcher.InvokeAsync(() => dialog.UpdateLayout(), DispatcherPriority.ApplicationIdle);
             
-            var vm = (KatalogViewModel)section.SelectedPage!;
+            static bool VisibleStock(DependencyObject node)
+        {
+            if (node is DataGrid { IsVisible: true, DataContext: StanjeViewModel }) return true;
+            for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(node); i++)
+                if (VisibleStock(System.Windows.Media.VisualTreeHelper.GetChild(node, i))) return true;
+            return false;
+        }
+        if (!VisibleStock(dialog)) throw new InvalidDataException("Stock grid missing on first render");
+        main.SelectedTab = section;
+        await dialog.Dispatcher.InvokeAsync(() => dialog.UpdateLayout(), DispatcherPriority.ApplicationIdle);
+        var vm = (KatalogViewModel)section.SelectedPage!;
             if (main.SelectedTab != section || vm.Groups.Single().Name != "Група" || vm.Materials.Single().IsActive ||
                 vm.Suppliers.Single().TaxNumber != "012345678" || vm.Shades.Single().Name != "A2")
                 throw new InvalidDataException("Unexpected WPF catalog.");
@@ -831,6 +844,57 @@ internal sealed class ServerMatrix : IPriceMatrixService
     private State current;
     private int pending;
     public bool Busy => pending != 0;
+
+    internal async Task Recover(ServerCatalog catalog)
+    {
+        var items = (await catalog.GetMaterialsAsync()).Where(m => m.IsActive).OrderBy(m => m.DisplayName).ToArray();
+        var json = System.Text.Json.JsonSerializer.Serialize(current);
+        var copy = System.Text.Json.JsonSerializer.Deserialize<State>(json)!;
+        var missing = copy.Rows.Where(r => !items.Any(m => m.Id == r.MaterialId) &&
+            r.Offers.Values.Any(v => v.Price.HasValue || v.IsSelected)).ToArray();
+        if (missing.Length == 0 || items.Length == 0) return;
+        List<PriceMatrixRow> archive;
+        try { archive = await client.GetFromJsonAsync<List<PriceMatrixRow>>("matrix/original") ?? new(); }
+        catch (HttpRequestException) { archive = new(); }
+        var panel = new StackPanel { Margin = new Thickness(18) };
+        var window = new Window { Title = "Provera cena bez materijala", Width = 760, Height = 520,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen, Content = new ScrollViewer { Content = panel } };
+        panel.Children.Add(new TextBlock { Text = "Proverite svaki red. Predlozi iz kopije 5.3 su okvirni. Znak ✓ označava izabranog dobavljača. Pre čuvanja pravimo rezervnu kopiju matrice.", TextWrapping = TextWrapping.Wrap });
+        var picks = new List<ComboBox>();
+        foreach (var row in missing)
+        {
+            var offers = row.Offers.Values.Where(v => v.Price.HasValue || v.IsSelected).ToArray();
+            var ids = archive.Where(old => old.MaterialId.HasValue && offers.Any(v => v.Price > 0) &&
+                offers.All(v => old.Offers.TryGetValue(v.SupplierId, out var cell) && cell.Price == v.Price) &&
+                old.Offers.Values.Count(v => v.Price.HasValue) == offers.Count(v => v.Price.HasValue))
+                .Select(old => old.MaterialId).Distinct().ToArray();
+            var suggestion = ids.Length == 1 ? items.FirstOrDefault(m => m.Id == ids[0]) : null;
+            var summary = string.Join("   •   ", offers.Select(v => (v.IsSelected ? "✓ " : "") +
+                (copy.Suppliers.FirstOrDefault(s => s.Id == v.SupplierId)?.Name ?? v.SupplierId.ToString()) + $" {v.Price:0.00}"));
+            panel.Children.Add(new TextBlock { Text = $"Red {copy.Rows.IndexOf(row)+1}   {summary}" + (suggestion == null ? "" : "   (predlog iz kopije)"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,16,0,5) });
+            var pick = new ComboBox { ItemsSource = items, DisplayMemberPath = nameof(MaterialItem.DisplayName), SelectedItem = suggestion, MinHeight = 36 };
+            picks.Add(pick);
+            panel.Children.Add(pick);
+        }
+        var save = new Button { Content = "Potvrdi povezivanje i sačuvaj", Margin = new Thickness(0,20,0,8) };
+        save.Click += (_, _) => {
+            if (picks.Any(p => p.SelectedItem == null)) { MessageBox.Show(window, "Izaberite materijal za svaki prikazani red."); return; }
+            window.DialogResult = true;
+        };
+        panel.Children.Add(save);
+        panel.Children.Add(new Button { Content = "Preskoči bez izmene", IsCancel = true });
+        if (window.ShowDialog() != true) return;
+        for (int i = 0; i < missing.Length; i++)
+        {
+            var item = (MaterialItem)picks[i].SelectedItem;
+            missing[i].MaterialId = item.Id;
+            missing[i].GroupId = item.GroupId;
+        }
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DentalInventory6-Preview", "backup");
+        Directory.CreateDirectory(folder);
+        await File.WriteAllTextAsync(Path.Combine(folder, $"matrix-{Guid.NewGuid():N}.json"), json);
+        await SaveDraftAsync(Guid.Empty, copy.Rows, copy.Suppliers);
+    }
 
     private ServerMatrix(HttpClient http, State state) { client = http; current = state; }
 
