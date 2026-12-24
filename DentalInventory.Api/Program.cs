@@ -373,8 +373,8 @@ static class Demo
                         }
                         await Operations.Import(db, snapshot, absent);
                     }
-                    if (!await db.Archive.AnyAsync(x => x.Id == Operations.StockFile)) Console.WriteLine("Upozorenje: istorija prometa iz 5.3 nije bila u kopiji.");
-                    if (!await db.Archive.AnyAsync(x => x.Id == Operations.OrdersFile)) Console.WriteLine("Nema fajla narudzbina iz 5.3. Tabela prijema je prazna.");
+                    if (!File.Exists(marker) && !await db.Archive.AnyAsync(x => x.Id == Operations.StockFile)) Console.WriteLine("Upozorenje: istorija prometa iz 5.3 nije bila u kopiji.");
+                    if (!File.Exists(marker) && !await db.Archive.AnyAsync(x => x.Id == Operations.OrdersFile)) Console.WriteLine("Kopija 5.3 ne sadrzi fajl narudzbina.");
                     if (pass == 3 && (await db.Archive.CountAsync() != 5 || await db.Movements.AnyAsync())) throw new Exception("Unexpected preview archive");
                     if (!File.Exists(marker)) File.WriteAllText(marker, DateTime.UtcNow.ToString("O"));
                     await Catalog.Initialize(db);
@@ -593,6 +593,7 @@ sealed record Catalog(Guid Revision, List<MaterialGroup> Groups, List<MaterialIt
     public static void Map(WebApplication host)
     {
         host.MapGet("/matrix", Purchasing.Load);
+        host.MapGet("/matrix/original", Purchasing.Original);
         host.MapPut("/matrix", Purchasing.Save);
         host.MapPost("/orders", Purchasing.Place);
         host.MapPost("/warehouse", Warehouse.Post);
@@ -699,14 +700,26 @@ static class Purchasing
     {
         await db.Database.ExecuteSqlRawAsync("CREATE TABLE IF NOT EXISTS inventory_v6.matrix (singleton boolean PRIMARY KEY CHECK(singleton), revision uuid NOT NULL, payload jsonb NOT NULL)");
         if (await db.Database.SqlQueryRaw<bool>("SELECT EXISTS(SELECT 1 FROM inventory_v6.matrix) AS \"Value\"").SingleAsync()) return;
-        var file = await db.Archive.AsNoTracking().SingleOrDefaultAsync(x => x.Id == "cene_matrica.json");
-        // Skip only the optional UTF-8 signature, preserving the archived bytes.
-        var offset = file != null && file.Content.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? Encoding.UTF8.Preamble.Length : 0;
-        var seed = file == null ? null : JsonSerializer.Deserialize<Dictionary<string, MatrixState>>(file.Content.AsSpan(offset), Json)?.GetValueOrDefault("11111111-1111-1111-1111-111111111111");
+        var seed = await ReadArchive(db);
         var state = new MatrixState(Guid.NewGuid(), seed?.Rows ?? [], seed?.Suppliers ?? []);
         var payload = JsonSerializer.Serialize(state, Json);
         await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO inventory_v6.matrix VALUES(true,{state.Revision},CAST({payload} AS jsonb)) ON CONFLICT DO NOTHING");
     }
+    private static async Task<MatrixState?> ReadArchive(Inventory db)
+    {
+        var file = await db.Archive.AsNoTracking().SingleOrDefaultAsync(x => x.Id == "cene_matrica.json");
+        // Skip only the optional UTF-8 signature, preserving the archived bytes.
+        var offset = file != null && file.Content.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? Encoding.UTF8.Preamble.Length : 0;
+        var seed = file == null ? null : JsonSerializer.Deserialize<Dictionary<string, MatrixState>>(file.Content.AsSpan(offset), Json)?.GetValueOrDefault("11111111-1111-1111-1111-111111111111");
+        return seed;
+    }
+
+    public static async Task<IResult> Original(Inventory db)
+    {
+        var original = await ReadArchive(db);
+        return Results.Ok(original?.Rows ?? new List<PriceMatrixRow>());
+    }
+
     public static async Task<MatrixState> Load(Inventory db) => JsonSerializer.Deserialize<MatrixState>(
         await db.Database.SqlQueryRaw<string>("SELECT payload::text AS \"Value\" FROM inventory_v6.matrix").SingleAsync(), Json)!;
     public static async Task<IResult> Save(MatrixState input, Inventory db)
@@ -748,6 +761,8 @@ static class Purchasing
     public static async Task Check(HttpClient http, int pass)
     {
         var matrix = (await http.GetFromJsonAsync<MatrixState>("matrix"))!;
+        if ((await http.GetFromJsonAsync<PriceMatrixRow[]>("matrix/original"))?.Length != 0)
+            throw new Exception("Expected empty 5.3 price archive in test fixture");
         if (pass == 2)
         {
             if (matrix.Rows.Single().Offers.Values.Single() is not { Price: 35.5m, IsSelected: true }) throw new Exception("Matrix restart");
