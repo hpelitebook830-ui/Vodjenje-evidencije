@@ -236,6 +236,39 @@ public partial class MainWindow : Window
     }
 
     private bool _menuHidden;
+    private readonly System.Windows.Controls.Primitives.Popup _menuFlyout = new()
+    {
+        AllowsTransparency = true,
+        Placement = System.Windows.Controls.Primitives.PlacementMode.Relative,
+        StaysOpen = true
+    };
+    private int _lastMenuIndex = -1;
+
+    private void PreviewMenuItem(Border tile, ListBoxItem item, TextBlock title)
+    {
+        if (_sidebarExpanded || _menuHidden || PreviewUiCheck) return;
+        _menuFlyout.IsOpen = false;
+        var label = new TextBlock { Foreground = title.Foreground, FontSize = 13, FontWeight = FontWeights.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+        label.SetBinding(TextBlock.TextProperty, new Binding("Title") { Source = item.DataContext });
+        var frame = new Border { Background = _menuPanel.Background, CornerRadius = tile.CornerRadius,
+            Height = tile.ActualHeight, Width = 196, Cursor = Cursors.Hand, ClipToBounds = true,
+            Child = new Border { Background = tile.Background, CornerRadius = tile.CornerRadius, Child = label } };
+        frame.MouseLeftButtonDown += (_, e) =>
+        {
+            e.Handled = true;
+            _menuFlyout.IsOpen = false;
+            item.IsSelected = true;
+            item.Focus();
+        };
+        frame.MouseLeave += (_, _) => { if (!tile.IsMouseOver) _menuFlyout.IsOpen = false; };
+        _menuFlyout.PlacementTarget = tile;
+        _menuFlyout.Child = frame;
+        _menuFlyout.IsOpen = true;
+        if (SystemParameters.ClientAreaAnimation)
+            frame.BeginAnimation(WidthProperty, new DoubleAnimation(tile.ActualWidth, 196, TimeSpan.FromMilliseconds(300))
+                { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop });
+    }
     private readonly Button _hideMenu = new();
     private readonly Button _switchTheme = new();
     private readonly System.Windows.Controls.Primitives.UniformGrid _quickActions = new();
@@ -248,6 +281,10 @@ public partial class MainWindow : Window
     {
         var dock = (DockPanel)SidebarNavigationList.Parent;
         _menuPanel = (Border)dock.Parent;
+        Deactivated += (_, _) => _menuFlyout.IsOpen = false;
+        LocationChanged += (_, _) => _menuFlyout.IsOpen = false;
+        SizeChanged += (_, _) => _menuFlyout.IsOpen = false;
+        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) _menuFlyout.IsOpen = false; };
         _menuPanel.ClipToBounds = true;
         _menuPanel.CornerRadius = new CornerRadius(0, 26, 26, 0);
         _menuPanel.Padding = new Thickness(6, 12, 6, 10);
@@ -312,6 +349,7 @@ public partial class MainWindow : Window
 
     private void ApplyMenu(bool animate)
     {
+        _menuFlyout.IsOpen = false;
         var panel = _menuPanel;
         var width = _menuHidden ? 0d : _sidebarExpanded ? 196d : 80d;
         var start = panel.Width;
@@ -368,7 +406,7 @@ public partial class MainWindow : Window
                         { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop });
             }
             var fullName = container.DataContext?.GetType().GetProperty("Title")?.GetValue(container.DataContext)?.ToString() ?? title.Text;
-            container.ToolTip = fullName;
+            container.ToolTip = _sidebarExpanded ? fullName : null;
             if (_sidebarExpanded) title.SetBinding(TextBlock.TextProperty, new Binding("Title"));
             else title.Text = fullName.Split(' ', 2)[0];
             if (tile != null && tile.RenderTransform is not ScaleTransform)
@@ -383,8 +421,34 @@ public partial class MainWindow : Window
                     zoom.BeginAnimation(ScaleTransform.ScaleXProperty, effect);
                     zoom.BeginAnimation(ScaleTransform.ScaleYProperty, effect);
                 }
-                tile.MouseEnter += (_, _) => ScaleTo(1.04);
-                tile.MouseLeave += (_, _) => ScaleTo(1);
+                tile.MouseEnter += (_, _) => { ScaleTo(1.04); PreviewMenuItem(tile, container, title); };
+                tile.MouseLeave += (_, _) =>
+                {
+                    ScaleTo(1);
+                    Dispatcher.InvokeAsync(() =>
+                    {
+                        if (_menuFlyout.PlacementTarget == tile && !tile.IsMouseOver && _menuFlyout.Child?.IsMouseOver != true)
+                            _menuFlyout.IsOpen = false;
+                    }, DispatcherPriority.ContextIdle);
+                };
+            }
+            if (container.IsSelected && tile?.RenderTransform is ScaleTransform selected && i != _lastMenuIndex)
+            {
+                var distance = Math.Abs(i - _lastMenuIndex);
+                if (_lastMenuIndex >= 0 && SystemParameters.ClientAreaAnimation && !PreviewUiCheck)
+                {
+                    void Stretch(DependencyProperty property, double peak, double rebound)
+                    {
+                        var frames = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(600), FillBehavior = FillBehavior.Stop };
+                        var ease = new SineEase { EasingMode = EasingMode.EaseInOut };
+                        foreach (var (at, value) in new[] { (0d, 1d), (0.32, peak), (0.7, rebound), (1d, 1d) })
+                            frames.KeyFrames.Add(new EasingDoubleKeyFrame(value, KeyTime.FromPercent(at), ease));
+                        selected.BeginAnimation(property, frames);
+                    }
+                    Stretch(ScaleTransform.ScaleYProperty, Math.Min(1.25, 1.1 + distance * 0.05), 0.94);
+                    Stretch(ScaleTransform.ScaleXProperty, 0.93, 1.03);
+                }
+                _lastMenuIndex = i;
             }
             title.Width = double.NaN;
             title.FontSize = _sidebarExpanded ? 13 : 25;
