@@ -72,8 +72,14 @@ public partial class MatricaRed : ObservableObject
     internal void RefreshOfferText() => OnPropertyChanged(nameof(VecNarucenoText));
     private bool _isUpdating;
 
-    partial void OnGrupaChanged(MaterialGroup? value)
+    partial void OnGrupaChanging(MaterialGroup? value)
     {
+        if (Grupa?.Id != value?.Id) Parent?.ResetOffers(this);
+    }
+
+    partial void OnGrupaChanged(MaterialGroup? oldValue, MaterialGroup? value)
+    {
+        if (oldValue?.Id == value?.Id) return;
         OsveziFiltriraneMaterijale();
         if (Materijal != null && Materijal.GroupId != value?.Id)
         {
@@ -97,7 +103,9 @@ public partial class MatricaRed : ObservableObject
     }
     partial void OnMaterijalChanging(MaterialItem? value)
     {
-        if (Materijal?.Id != value?.Id) Predlog = 0;
+        if (Materijal?.Id == value?.Id) return;
+        Parent?.ResetOffers(this);
+        Predlog = 0;
     }
 
     partial void OnMaterijalChanged(MaterialItem? value)
@@ -225,6 +233,24 @@ public partial class MatricaCenaViewModel : TabViewModelBase
         }
         row.Candidate = candidate;
         row.LinkSuggestion = candidate == null ? null : $"Poveži: {candidate.Name} ({candidate.Unit})";
+    }
+
+    internal void ResetOffers(MatricaRed row)
+    {
+        // Refresh can temporarily clear WPF selections. Explicit link recovery also keeps offers.
+        if (_isLoading || _batchSelection) return;
+        _batchSelection = true;
+        try
+        {
+            row.Predlog = row.VecNaruceno = row.PreostaloZaPrijem = 0;
+            foreach (var cell in row.Celije)
+            {
+                cell.Izabrano = false;
+                cell.Cena = null;
+                cell.NajboljaCena = false;
+            }
+        }
+        finally { _batchSelection = false; }
     }
 
     internal void ConfirmMaterial(MatricaRed row)
