@@ -5,9 +5,6 @@ using System.Windows.Media;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.IO;
-using System.Security.Cryptography;
-using System.Text.Json;
-using Microsoft.Win32;
 using System.Windows.Threading;
 using DentalInventory.Domain;
 using DentalInventory.Application.Abstractions;
@@ -24,35 +21,24 @@ public partial class MainWindow : Window
     private readonly IShadeCatalogService _shadeService;
     private string _materialSearchText = string.Empty;
     private readonly ThemeManager _themeManager;
-    private readonly IBackupService _backupService;
-    private readonly IUpdateService _updateService;
-    private readonly MainViewModel _viewModel;
-    private readonly string _settingsFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DentalInventory", "settings.json");
-    private string _lastBackupFolder = string.Empty;
-    private string _lastUpdateFolder = string.Empty;
 
     public MainWindow(
         MainViewModel vm,
         IMaterialCatalogService catalog,
         ISupplierService supplierService,
         IShadeCatalogService shadeService,
-        IBackupService backupService,
-        IUpdateService updateService, IInventoryService inventory)
+        IInventoryService inventory)
     {
         InitializeComponent();
         _inventory = inventory;
         _catalog = catalog;
         _supplierService = supplierService;
         _shadeService = shadeService;
-        _backupService = backupService;
-        _updateService = updateService;
-        _viewModel = vm;
         if (catalog is ServerCatalog server)
         {
             vm.BackupInfo = "Probna baza • odvojeno od 5.3";
             Closing += (_, e) => { if (server.Writing) e.Cancel = true; };
         }
-        else LoadSettings();
         _themeManager = new ThemeManager(this, UpdateThemeToggleContent);
         DataContext = vm;
         vm.UpdateInstallationStarted += (_, _) => Dispatcher.BeginInvoke(new Action(Close));
@@ -102,134 +88,6 @@ public partial class MainWindow : Window
 
 
     private void ToggleTheme_Click(object sender, RoutedEventArgs e) => _themeManager.Toggle();
-
-    private void Settings_Click(object sender, RoutedEventArgs e)
-    {
-        var menu = new ContextMenu();
-        // ContextMenu se prikazuje u zasebnom popup stablu, zato mu eksplicitno
-        // prosleđujemo resurse i stilove aktivne teme.
-        foreach (var key in new[] { "ThemeSurfaceBrush", "ThemeTextBrush", "ThemeBorderBrush", "ThemeSidebarTileBrush" })
-            if (TryFindResource(key) is object brush) menu.Resources[key] = brush;
-        if (TryFindResource(typeof(MenuItem)) is Style menuItemStyle)
-            menu.Resources[typeof(MenuItem)] = menuItemStyle;
-        if (TryFindResource(typeof(ContextMenu)) is Style contextMenuStyle)
-            menu.Style = contextMenuStyle;
-        menu.Background = TryFindResource("ThemeSurfaceBrush") as Brush;
-        menu.Foreground = TryFindResource("ThemeTextBrush") as Brush;
-        menu.BorderBrush = TryFindResource("ThemeBorderBrush") as Brush;
-
-        var theme = new MenuItem { Header = "🎨 Tema" };
-        var light = new MenuItem { Header = "Svetla tema", IsCheckable = true, IsChecked = !_themeManager.IsDarkTheme };
-        var dark = new MenuItem { Header = "Tamna tema", IsCheckable = true, IsChecked = _themeManager.IsDarkTheme };
-        light.Click += (_, _) => { if (_themeManager.IsDarkTheme) _themeManager.Toggle(); };
-        dark.Click += (_, _) => { if (!_themeManager.IsDarkTheme) _themeManager.Toggle(); };
-        theme.Items.Add(light);
-        theme.Items.Add(dark);
-        menu.Items.Add(theme);
-        if (_catalog is ServerCatalog)
-        {
-            menu.PlacementTarget = (Button)sender;
-            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
-            menu.IsOpen = true;
-            return;
-        }
-        menu.Items.Add(new Separator());
-        var backup = new MenuItem { Header = "💾 Napravi backup" };
-        backup.Click += async (_, _) => await CreateBackupFromMenuAsync();
-        menu.Items.Add(backup);
-        var update = new MenuItem { Header = "↻ Ažuriranje" };
-        update.Click += async (_, _) => await InstallUpdateFromMenuAsync();
-        menu.Items.Add(update);
-        menu.PlacementTarget = (Button)sender;
-        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
-        menu.IsOpen = true;
-    }
-
-    private async Task CreateBackupFromMenuAsync()
-    {
-        var dialog = new OpenFolderDialog
-        {
-            Title = "Izaberite folder u koji će biti sačuvan backup",
-            InitialDirectory = Directory.Exists(_lastBackupFolder) ? _lastBackupFolder : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-            Multiselect = false
-        };
-        if (dialog.ShowDialog(this) != true) return;
-
-        _lastBackupFolder = dialog.FolderName;
-        SaveSettings();
-        _viewModel.StatusText = "Pravim rezervnu kopiju podataka...";
-        var folder = await _backupService.CreateBackupAsync(_lastBackupFolder);
-        if (folder == null)
-            _viewModel.StatusText = "Greška: Backup nije napravljen. Proverite dozvole za izabrani folder.";
-        else
-        {
-            _viewModel.StatusText = $"✓ Backup sačuvan: {folder}";
-            _viewModel.BackupInfo = $"Poslednji backup: {DateTime.Now:dd.MM.yyyy. HH:mm}";
-        }
-    }
-
-    private async Task InstallUpdateFromMenuAsync()
-    {
-        var dialog = new OpenFileDialog
-        {
-            Title = "Izaberite ZIP fajl ažuriranja koji ste kopirali u folder",
-            Filter = "DentalInventory update (*.zip)|*.zip|Svi ZIP fajlovi (*.zip)|*.zip",
-            InitialDirectory = Directory.Exists(_lastUpdateFolder) ? _lastUpdateFolder : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-            CheckFileExists = true,
-            Multiselect = false
-        };
-        if (dialog.ShowDialog(this) != true) return;
-
-        _lastUpdateFolder = Path.GetDirectoryName(dialog.FileName) ?? _lastUpdateFolder;
-        SaveSettings();
-        try
-        {
-            _viewModel.StatusText = "Proveravam ZIP paket ažuriranja...";
-            await using var stream = File.OpenRead(dialog.FileName);
-            var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
-            var package = new DownloadedUpdate(dialog.FileName, hash);
-            _viewModel.StatusText = "ZIP je proveren. Pokrećem instalaciju; program će se zatvoriti i ponovo pokrenuti...";
-            await _updateService.StartInstallerAsync(package, AppContext.BaseDirectory, Environment.ProcessId);
-            Dispatcher.BeginInvoke(new Action(Close));
-        }
-        catch (Exception ex)
-        {
-            _viewModel.StatusText = $"Ažuriranje nije pokrenuto: {ex.Message}";
-            MessageBox.Show(this, _viewModel.StatusText, "Greška pri ažuriranju", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-    }
-
-    private sealed class SettingsData
-    {
-        public string LastBackupFolder { get; set; } = string.Empty;
-        public string LastUpdateFolder { get; set; } = string.Empty;
-    }
-
-    private void LoadSettings()
-    {
-        try
-        {
-            if (!File.Exists(_settingsFile)) return;
-            var settings = JsonSerializer.Deserialize<SettingsData>(File.ReadAllText(_settingsFile));
-            _lastBackupFolder = settings?.LastBackupFolder ?? string.Empty;
-            _lastUpdateFolder = settings?.LastUpdateFolder ?? string.Empty;
-        }
-        catch (Exception ex) { AppLogger.Log("Load settings", ex); }
-    }
-
-    private void SaveSettings()
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(_settingsFile)!);
-            File.WriteAllText(_settingsFile, JsonSerializer.Serialize(new SettingsData
-            {
-                LastBackupFolder = _lastBackupFolder,
-                LastUpdateFolder = _lastUpdateFolder
-            }, new JsonSerializerOptions { WriteIndented = true }));
-        }
-        catch (Exception ex) { AppLogger.Log("Save settings", ex); }
-    }
 
     private readonly IInventoryService _inventory;
     private readonly Dictionary<string,string> _cardValues = new();
@@ -287,7 +145,10 @@ public partial class MainWindow : Window
             };
             number.TargetUpdated += (_,_) =>
             {
-                if (button.IsLoaded) UpdateCard(button,number,key);
+                if (button.IsLoaded) Dispatcher.InvokeAsync(() =>
+                {
+                    if (button.IsLoaded) UpdateCard(button,number,key);
+                }, DispatcherPriority.Background);
             };
         }
         UpdateCard(button,number,key);
@@ -311,8 +172,11 @@ public partial class MainWindow : Window
         }
         int index=(button.Parent as Panel)?.Children.IndexOf(button) ?? 0;
         var delay=TimeSpan.FromMilliseconds(Math.Max(0,index)*40);
-        button.BeginAnimation(OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(300))
-            { BeginTime=delay, FillBehavior=FillBehavior.Stop, EasingFunction=new CubicEase { EasingMode=EasingMode.EaseOut } });
+        var fade=new DoubleAnimationUsingKeyFrames { FillBehavior=FillBehavior.Stop, Duration=delay+TimeSpan.FromMilliseconds(300) };
+        fade.KeyFrames.Add(new DiscreteDoubleKeyFrame(0,KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        fade.KeyFrames.Add(new DiscreteDoubleKeyFrame(0,KeyTime.FromTimeSpan(delay)));
+        fade.KeyFrames.Add(new EasingDoubleKeyFrame(1,KeyTime.FromPercent(1),new CubicEase { EasingMode=EasingMode.EaseOut }));
+        button.BeginAnimation(OpacityProperty,fade);
         if (!int.TryParse(value,out var count) || count<=0) return;
         var frames=new StringAnimationUsingKeyFrames { Duration=TimeSpan.FromMilliseconds(550),BeginTime=delay,FillBehavior=FillBehavior.Stop };
         int steps=Math.Min(count,25);
