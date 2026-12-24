@@ -47,10 +47,6 @@ public partial class MainWindow : Window
         _viewModel = vm;
         if (catalog is ServerCatalog server)
         {
-            Title = "DentalInventory 6.0 • PostgreSQL • Probni katalog";
-            var section = vm.Tabs.OfType<MainSectionViewModel>().Single(s => s.Pages.OfType<KatalogViewModel>().Any());
-            vm.SelectedTab = section;
-            foreach (var other in vm.Tabs.Where(item => item != section).ToArray()) vm.Tabs.Remove(other);
             vm.BackupInfo = "Probna baza • odvojeno od 5.3";
             Closing += (_, e) => { if (server.Writing) e.Cancel = true; };
         }
