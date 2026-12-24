@@ -37,10 +37,18 @@ public partial class MatricaRed : ObservableObject
     [ObservableProperty] private decimal _vecNaruceno;
     [ObservableProperty] private decimal _preostaloZaPrijem;
 
+    [ObservableProperty] private string? _linkSuggestion;
+    internal MaterialItem? Candidate { get; set; }
+
+    [RelayCommand]
+    private void ConfirmLink() => Parent.ConfirmMaterial(this);
+
     public string VecNarucenoText
     {
         get
         {
+            if (Materijal == null && Celije.Any(c => c.Cena.HasValue || c.Izabrano))
+                return "Izaberite grupu i materijal";
             var unit = Materijal?.Unit ?? string.Empty;
             if (VecNaruceno > 0)
             {
@@ -61,6 +69,7 @@ public partial class MatricaRed : ObservableObject
     public ObservableCollection<CenaCelija> Celije { get; } = new();
     public MatricaCenaViewModel Parent { get; init; } = null!;
 
+    internal void RefreshOfferText() => OnPropertyChanged(nameof(VecNarucenoText));
     private bool _isUpdating;
 
     partial void OnGrupaChanged(MaterialGroup? value)
@@ -189,6 +198,50 @@ public partial class MatricaCenaViewModel : TabViewModelBase
     private readonly Guid _matrixId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private bool _isLoading;
     private bool _batchSelection;
+    private IReadOnlyList<PurchaseOrder> _history = Array.Empty<PurchaseOrder>();
+
+    private void UpdateSuggestion(MatricaRed row)
+    {
+        MaterialItem? candidate = null;
+        if (row.Materijal == null)
+        {
+            var chosen = row.Celije.Where(c => c.Izabrano && c.Cena > 0).ToArray();
+            if (chosen.Length == 1)
+            {
+                var offer = chosen[0];
+                var supplier = Suppliers.FirstOrDefault(s => s.Supplier.Id == offer.SupplierId)?.Name;
+                if (!string.IsNullOrWhiteSpace(supplier) && Suppliers.Count(s => s.Name == supplier) == 1)
+                {
+                    // Older orders used the offer as a line total. Never accept a match silently.
+                    var ids = _history.Where(o => o.SupplierName == supplier).SelectMany(o => o.Lines)
+                        .Where(l => l.OrderedQty > 0 && (l.UnitPrice == offer.Cena || l.UnitPrice * l.OrderedQty == offer.Cena))
+                        .Select(l => l.MaterialId).Distinct().Take(2).ToArray();
+                    if (ids.Length == 1 && ids[0] != Guid.Empty)
+                        candidate = AllMaterials.FirstOrDefault(m => m.Id == ids[0] && m.IsActive &&
+                            (row.Grupa == null || row.Grupa.Id == m.GroupId) &&
+                            Groups.Any(g => g.Id == m.GroupId && !SeedData.GroupsWithShades.Contains(g.Name)));
+                }
+            }
+        }
+        row.Candidate = candidate;
+        row.LinkSuggestion = candidate == null ? null : $"Poveži: {candidate.Name} ({candidate.Unit})";
+    }
+
+    internal void ConfirmMaterial(MatricaRed row)
+    {
+        if (_isLoading || !Redovi.Contains(row)) return;
+        var item = row.Candidate;
+        UpdateSuggestion(row);
+        if (item == null || row.Candidate != item) return;
+        _batchSelection = true;
+        try
+        {
+            row.Grupa = Groups.First(g => g.Id == item.GroupId);
+            row.Materijal = item;
+        }
+        finally { _batchSelection = false; }
+        ScheduleSave();
+    }
     private Task _initializationTask = Task.CompletedTask;
 
     public ObservableCollection<MaterialGroup> Groups { get; } = new();
@@ -272,6 +325,8 @@ public partial class MatricaCenaViewModel : TabViewModelBase
     private async Task OsveziVecNarucenoAsync()
     {
         var orders = await _orders.GetOrdersAsync();
+        _history = orders.ToArray();
+        CheckOfferLinks();
         foreach (var row in Redovi)
         {
             if (row.Materijal == null)
@@ -408,10 +463,11 @@ public partial class MatricaCenaViewModel : TabViewModelBase
     private bool CheckOfferLinks()
     {
         const string warning = "Cene bez materijala u redu ";
-        var invalid = Redovi.FirstOrDefault(r => r.Materijal == null && r.Celije.Any(c => c.Cena > 0 || c.Izabrano));
+        foreach (var row in Redovi) { UpdateSuggestion(row); row.RefreshOfferText(); }
+        var invalid = Redovi.FirstOrDefault(r => r.Materijal == null && r.Celije.Any(c => c.Cena.HasValue || c.Izabrano));
         if (invalid != null)
         {
-            StatusMessage = $"{warning}{Redovi.IndexOf(invalid) + 1}. Proverite materijal pre čuvanja i nabavke.";
+            StatusMessage = $"{warning}{Redovi.IndexOf(invalid) + 1}. Proverite predlog iz porudžbina ili izaberite grupu i materijal. Čuvanje čeka povezivanje svih cena.";
             return false;
         }
         if (StatusMessage.StartsWith(warning, StringComparison.Ordinal)) StatusMessage = string.Empty;
@@ -610,7 +666,7 @@ public partial class MatricaCenaViewModel : TabViewModelBase
         // Ako je materijal već u matrici, ažuriramo njegov predlog umesto da pravimo duplikat.
         if (red == null)
         {
-            red = Redovi.FirstOrDefault(r => r.Materijal == null);
+            red = Redovi.FirstOrDefault(r => r.Materijal == null && r.Celije.All(c => !c.Cena.HasValue && !c.Izabrano));
             if (red == null)
             {
                 DodajRed();
