@@ -241,10 +241,15 @@ internal sealed class ServerReceiptWindow : Window
             var overviewSection = sections.Single(t => t.Pages.OfType<StanjeViewModel>().Any());
             var purchasing = sections.Single(t => t.Pages.OfType<MatricaCenaViewModel>().Any());
             var basket = purchasing.Pages.OfType<NabavkaViewModel>().Single();
-            var dialog = provider.GetRequiredService<MainWindow>();
+            var section = sections.Single(t => t.Pages.OfType<KatalogViewModel>().Any());
+        main.Tabs.Clear();
+        main.Tabs.Add(overviewSection);
+        main.Tabs.Add(purchasing);
+        main.Tabs.Add(section);
+        main.SelectedTab = overviewSection;
+        var dialog = provider.GetRequiredService<MainWindow>();
             dialog.Language = System.Windows.Markup.XmlLanguage.GetLanguage("sr-Latn-RS");
             dialog.Title = "DentalInventory 6.0 • PostgreSQL • Probna baza";
-            var section = main.Tabs.OfType<MainSectionViewModel>().Single(t => t.Pages.OfType<KatalogViewModel>().Any());
             var incoming = new WarehousePage(catalog, stock, true);
             var outgoing = new WarehousePage(catalog, stock, false);
             purchasing.Title = "🛒 Nabavka i magacin";
@@ -259,10 +264,7 @@ internal sealed class ServerReceiptWindow : Window
             presenter.SetValue(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch);
             presenter.SetValue(Control.VerticalContentAlignmentProperty, VerticalAlignment.Stretch);
             dialog.Resources[new DataTemplateKey(typeof(WarehousePage))] = new DataTemplate(typeof(WarehousePage)) { VisualTree = presenter };
-            main.Tabs.Clear();
-        main.Tabs.Add(section);
-        main.Tabs.Insert(0, overviewSection);
-            main.Tabs.Insert(1, purchasing);
+
 
             basket.SubmitBatchAsync = async batch =>
             {
@@ -286,7 +288,6 @@ internal sealed class ServerReceiptWindow : Window
                 finally { dialog.IsEnabled = true; }
             };
             dialog.Closing += (_, e) => { if (stock.Busy || pricing.Busy || !dialog.IsEnabled) e.Cancel = true; };
-            main.SelectedTab = overviewSection;
         if (!check)
         {
                 System.Windows.Application.Current.MainWindow = dialog;
@@ -297,14 +298,15 @@ internal sealed class ServerReceiptWindow : Window
             dialog.Show();
             await dialog.Dispatcher.InvokeAsync(() => dialog.UpdateLayout(), DispatcherPriority.ApplicationIdle);
             
-            static bool VisibleStock(DependencyObject node)
+            static bool VisiblePreviewControl(DependencyObject node, Guid? material = null)
         {
-            if (node is DataGrid { IsVisible: true, DataContext: StanjeViewModel }) return true;
+            if (material == null && node is DataGrid { IsVisible: true, DataContext: StanjeViewModel }) return true;
+            if (material != null && node is ComboBox { IsVisible: true, SelectedItem: MaterialItem active } && active.Id == material) return true;
             for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(node); i++)
-                if (VisibleStock(System.Windows.Media.VisualTreeHelper.GetChild(node, i))) return true;
+                if (VisiblePreviewControl(System.Windows.Media.VisualTreeHelper.GetChild(node, i), material)) return true;
             return false;
         }
-        if (!VisibleStock(dialog)) throw new InvalidDataException("Stock grid missing on first render");
+        if (!VisiblePreviewControl(dialog)) throw new InvalidDataException("Stock grid missing on first render");
         main.SelectedTab = section;
         await dialog.Dispatcher.InvokeAsync(() => dialog.UpdateLayout(), DispatcherPriority.ApplicationIdle);
         var vm = (KatalogViewModel)section.SelectedPage!;
@@ -346,7 +348,36 @@ internal sealed class ServerReceiptWindow : Window
                 await page.CheckCards();
                 if (!page.View.IsVisible || page.View.ActualHeight < 100) throw new InvalidDataException("Warehouse layout failed.");
             }
-            dialog.Close();
+            // Exercise the real matrix template with a detached, active catalog row.
+        var sample = (await catalog.GetMaterialsAsync()).Single();
+        sample.IsActive = true;
+        sample.GroupId = (await catalog.GetGroupsAsync()).Single().Id;
+        var vendor = (await catalog.GetSuppliersAsync()).Single();
+        var testRow = new PriceMatrixRow { MaterialId = sample.Id, GroupId = sample.GroupId };
+        testRow.Offers[vendor.Id] = new SupplierOfferCell { SupplierId = vendor.Id, Price = 12.5m, IsSelected = true };
+        using var fake = new HttpClient(new MatrixFixture(
+            new { Revision = Guid.NewGuid(), Groups = await catalog.GetGroupsAsync(), Materials = new[] { sample }, Suppliers = new[] { vendor }, Shades = await catalog.GetShadesAsync() },
+            new { Revision = Guid.NewGuid(), Rows = new[] { testRow }, Suppliers = new[] { vendor } })) { BaseAddress = http.BaseAddress };
+        var detached = await ServerCatalog.OpenAsync(fake);
+        var probe = new MatricaCenaViewModel(detached, detached, detached, await ServerMatrix.Open(fake, detached), stock);
+        purchasing.Pages.Add(probe);
+        purchasing.SelectedPage = probe;
+        for (int pass = 0; pass < 2; pass++)
+        {
+            main.SelectedTab = purchasing;
+            await dialog.Dispatcher.InvokeAsync(() => dialog.UpdateLayout(), DispatcherPriority.ApplicationIdle);
+            await probe.RefreshAsync();
+            await dialog.Dispatcher.InvokeAsync(() => dialog.UpdateLayout(), DispatcherPriority.ApplicationIdle);
+            var restored = probe.Redovi.Single();
+            if (!VisiblePreviewControl(dialog, sample.Id) || restored.Materijal?.Id != sample.Id || restored.Grupa?.Id != sample.GroupId ||
+                restored.Celije.Single().Cena != 12.5m || !restored.Celije.Single().Izabrano)
+                throw new InvalidDataException("Matrix changed on navigation");
+            main.SelectedTab = overviewSection;
+            await dialog.Dispatcher.InvokeAsync(() => dialog.UpdateLayout(), DispatcherPriority.ApplicationIdle);
+        }
+        purchasing.SelectedPage = matrix;
+        purchasing.Pages.Remove(probe);
+        dialog.Close();
         }
         finally
         {
@@ -833,6 +864,16 @@ internal sealed class WarehousePage : TabViewModelBase
         quantity.Text = note.Text = cost.Text = "";
         await ShowBalance();
         message.Text = $"Sačuvano • {tx.Tip} • {item.DisplayName} • {qty} {item.Unit}";
+    }
+}
+
+internal sealed class MatrixFixture(object catalog, object matrix) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        if (request.Method != HttpMethod.Get) throw new InvalidOperationException("Fixture is read only");
+        return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        { Content = JsonContent.Create(request.RequestUri!.AbsolutePath == "/catalog" ? catalog : matrix) });
     }
 }
 
