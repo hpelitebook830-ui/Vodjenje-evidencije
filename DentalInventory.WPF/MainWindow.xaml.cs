@@ -113,9 +113,10 @@ public partial class MainWindow : Window
             number.RenderTransformOrigin = new Point(0,.5);
             number.RenderTransform = digits;
             var shine = new RadialGradientBrush(Color.FromArgb(65,255,255,255),Color.FromArgb(0,255,255,255)) { RadiusX=.66, RadiusY=.75 };
-            var highlight = new Border { IsHitTestVisible=false, Margin=new Thickness(-12), CornerRadius=card.CornerRadius,
-                Background=shine, Opacity=0, BorderBrush=new SolidColorBrush(accent), BorderThickness=new Thickness(1.5) };
+            var highlight = new System.Windows.Shapes.Rectangle { IsHitTestVisible=false, Margin=new Thickness(-12), RadiusX=card.CornerRadius.TopLeft, RadiusY=card.CornerRadius.TopLeft,
+                Fill=shine, Opacity=0, Stroke=new SolidColorBrush(accent), StrokeThickness=1.5 };
             Grid.SetRowSpan(highlight,2);
+            Panel.SetZIndex(highlight, -1);
             grid.Children.Add(highlight);
             var glow = new System.Windows.Media.Effects.DropShadowEffect { Color=accent, ShadowDepth=2, BlurRadius=16, Opacity=0 };
             highlight.Effect=glow;
