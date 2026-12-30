@@ -1,4 +1,5 @@
 using DentalInventory.Domain;
+using DentalInventory.Backup;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 using System.Security.Cryptography;
@@ -8,9 +9,15 @@ using System.Text;
 // The dedicated Windows entry point must never fall through to the generic API.
 if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("DentalInventory 6.0 zahteva Windows.");
 if (args.Length == 0) args = ["--preview"];
-if (args is not ["--preview"] and not ["--preview-check"] and not ["--demo-check"] and not ["--demo"])
+if (args is not ["--preview"] and not ["--preview-check"] and not ["--demo-check"] and not ["--demo"] and not ["--backup-preview"])
     throw new ArgumentException("Nepoznat režim pokretanja DentalInventory 6.0.");
 #endif
+
+if (OperatingSystem.IsWindows() && args is ["--backup-preview"])
+{
+    await Demo.Run(false, LocalStore.Home, backupOnly: true);
+    return;
+}
 
 if (OperatingSystem.IsWindows() && args is ["--preview"] or ["--preview-check"])
 {
@@ -288,7 +295,7 @@ static class Checks
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 static class Demo
 {
-    public static async Task Run(bool checkOnly, string? home = null, string? source = null, int pass = 0)
+    public static async Task Run(bool checkOnly, string? home = null, string? source = null, int pass = 0, bool backupOnly = false)
     {
         var bin = new[] { "18", "17", "16" }.Select(v => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PostgreSQL", v, "bin"))
             .Append(@"D:\PostgreSQL\bin")
@@ -297,11 +304,23 @@ static class Demo
             ?? throw new InvalidOperationException(@"Nedostaju PostgreSQL alati (initdb.exe, pg_ctl.exe, postgres.exe). Proverite Program Files\PostgreSQL ili D:\PostgreSQL\bin.");
         var persistent = home != null;
         var root = home ?? Directory.CreateTempSubdirectory("DentalInventory-Demo-").FullName;
+        if (backupOnly && (!persistent || !Directory.Exists(root)
+            || !File.Exists(Path.Combine(root, "import.ok"))
+            || !File.Exists(Path.Combine(root, "cluster", "PG_VERSION"))
+            || !Directory.Exists(Path.Combine(root, "backup"))))
+            throw new InvalidOperationException("Nema kompletne postojeće DentalInventory 6.0 baze za kopiranje.");
         Directory.CreateDirectory(root);
+        if (backupOnly && (File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("Preusmereni folder probne baze nije dozvoljen.");
         using var lease = persistent ? File.Open(Path.Combine(root, "session.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None) : null;
         var cluster = Path.Combine(root, "cluster");
         var key = Path.Combine(root, "key.txt");
         var existing = Directory.Exists(cluster);
+        if (backupOnly && (!existing || (File.GetAttributes(cluster) & FileAttributes.ReparsePoint) != 0
+            || !File.Exists(Path.Combine(root, "local.key"))))
+            throw new InvalidOperationException("Kopiranje zahteva postojeći klaster i njegov originalni ključ.");
+        if (backupOnly && new[] { "pg_dump.exe", "pg_restore.exe" }.Any(tool => !File.Exists(Path.Combine(bin, tool))))
+            throw new InvalidOperationException("Nedostaju PostgreSQL alati za proverenu kopiju (pg_dump i pg_restore).");
         var password = persistent ? LocalStore.Password(root, existing) : Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
@@ -329,6 +348,11 @@ static class Demo
             }
             await RunTool("pg_ctl", "-D", cluster, "-l", Path.Combine(root, "postgres.log"), "-o", $"-p {port} -h 127.0.0.1", "-w", "start");
             running = true;
+            if (backupOnly)
+            {
+                await PreviewBackupRunner.RunAsync(root, cluster, bin, user, password, verifyRestore: pass == 4);
+                return;
+            }
             var order = new PurchaseOrder { OrderNumber = "DEMO-01", SupplierName = "Probni dobavljač", Lines = {
                 new PurchaseOrderLine { MaterialName = "Rukavice M", OrderedQty = 10, Unit = "kutija", UnitPrice = 600 },
                 new PurchaseOrderLine { MaterialName = "Kompozit", Shade = "A2", OrderedQty = 5, UnitPrice = 2500 } } };
@@ -451,7 +475,7 @@ static class Demo
         }
         finally
         {
-            if (File.Exists(key)) File.Delete(key);
+            if (!backupOnly && File.Exists(key)) File.Delete(key);
             if (running) await RunTool("pg_ctl", "-D", cluster, "-m", "fast", "-w", "stop");
             if (!persistent && !File.Exists(Path.Combine(cluster, "postmaster.pid"))) Directory.Delete(root, true);
         }
@@ -542,7 +566,16 @@ static class LocalStore
         await Demo.Run(false, home, source, 2);
         var backup = Directory.GetDirectories(Path.Combine(home, "backup")).Single();
         if (File.ReadAllText(Path.Combine(backup, "racuni", "račun.txt")) != "Ж" || File.ReadAllText(Path.Combine(data, "stomatoloske_nabavke.json")) != "[]") throw new Exception("Backup");
-        Console.WriteLine("Persistent restart and backup verified.");
+        Console.WriteLine("Persistent restart and original import backup verified.");
+        await Demo.Run(false, home, source, pass: 4, backupOnly: true);
+        var completed = Directory.GetDirectories(Path.Combine(home, VerifiedBackupStore.DirectoryName)).Single();
+        var manifest = await VerifiedBackupStore.VerifyAsync(completed);
+        if (!manifest.Files.Any(x => x.RelativePath.EndsWith("/racuni/račun.txt", StringComparison.Ordinal)))
+            throw new Exception("Receipt missing from verified backup");
+        if (File.ReadAllText(Path.Combine(backup, "racuni", "račun.txt")) != "Ж"
+            || File.ReadAllText(Path.Combine(data, "stomatoloske_nabavke.json")) != "[]")
+            throw new Exception("Backup modified the original");
+        Console.WriteLine("Verified backup, test restore and original data preservation passed.");
         Directory.Delete(test, true);
     }
 }

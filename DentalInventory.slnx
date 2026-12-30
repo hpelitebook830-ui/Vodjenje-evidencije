@@ -5,4 +5,5 @@
   <Project Path="DentalInventory.WPF/DentalInventory.WPF.csproj" />
   <Project Path="DentalInventory.Tests/DentalInventory.Tests.csproj" />
   <Project Path="DentalInventory.Updater/DentalInventory.Updater.csproj" />
+  <Project Path="DentalInventory.Backup/DentalInventory.Backup.csproj" />
 </Solution>

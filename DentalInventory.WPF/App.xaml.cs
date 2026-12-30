@@ -225,6 +225,7 @@ internal sealed class ServerReceiptWindow : Window
             services.AddDentalInventoryInfrastructure();
             services.AddDentalInventoryDesktop();
             services.AddSingleton(new AppPaths(baseDir: sandbox, storageDir: sandbox));
+            services.AddSingleton<IUpdateService>(new PreviewUpdateUnavailable());
             services.AddSingleton<IMaterialCatalogService>(catalog);
             services.AddSingleton<ISupplierService>(catalog);
             services.AddSingleton<IShadeCatalogService>(catalog);
@@ -315,7 +316,7 @@ internal sealed class ServerReceiptWindow : Window
             var toggle = (Button)dialog.FindName("SidebarToggleButton");
             foreach (var direction in new[] { "‹", "›" })
             {
-                if (!Equals(toggle.Content, direction) || !toggle.RenderTransform.Value.IsIdentity) throw new InvalidDataException("Sidebar direction");
+                if (dialog.SidebarToggleDirection != direction || !toggle.RenderTransform.Value.IsIdentity) throw new InvalidDataException("Sidebar direction");
                 toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             }
             main.SelectedTab = purchasing;

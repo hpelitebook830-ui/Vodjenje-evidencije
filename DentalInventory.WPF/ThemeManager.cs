@@ -29,17 +29,17 @@ public sealed class ThemeManager
 
     private static void FrameworkElement_Loaded(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement element && !IsCheckBoxOrPartOfCheckBox(element)
+        if (sender is FrameworkElement element && !IsThemeExcluded(element)
             && Window.GetWindow(element) is Window window && Managers.TryGetValue(window, out var manager))
             manager.ApplyThemeElement(element);
     }
 
-    private static bool IsCheckBoxOrPartOfCheckBox(DependencyObject node)
+    private static bool IsThemeExcluded(DependencyObject node)
     {
         DependencyObject? current = node;
         while (current != null)
         {
-            if (current is CheckBox) return true;
+            if (current is CheckBox || current is FrameworkElement { Tag: "NoTheme" }) return true;
             if (current is Visual || current is System.Windows.Media.Media3D.Visual3D) current = VisualTreeHelper.GetParent(current);
             else current = LogicalTreeHelper.GetParent(current);
         }
@@ -117,9 +117,9 @@ public sealed class ThemeManager
 
     private void ApplyThemeRecursive(DependencyObject node, HashSet<DependencyObject> visited)
     {
-        // Ne diramo CheckBox niti njegove template elemente: tema menja samo
-        // resurse boja, a originalni WPF ToggleButton mehanizam ostaje netaknut.
-        if (IsCheckBoxOrPartOfCheckBox(node)) return;
+        // CheckBox templates and explicitly self-themed controls (sidebar) own their
+        // visual state. Dynamic resource colors still update when the theme changes.
+        if (IsThemeExcluded(node)) return;
         if (!visited.Add(node)) return;
 
         if (node is FrameworkElement element)
