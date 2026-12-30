@@ -1,6 +1,6 @@
 # DentalInventory 6.0 — bezbednost ažuriranja i podataka
 
-Status: **OPEN — kod pripremljen, build i testovi još nisu izvršeni.**
+Status: **OPEN — backup i izolovani restore provereni na 86e6fa7; automatsko ažuriranje nije omogućeno.**
 
 ## Zatečeno stanje (634ff36)
 
@@ -32,8 +32,8 @@ Status: **OPEN — kod pripremljen, build i testovi još nisu izvršeni.**
 
 ## Sledeći koraci (plan, ne implementirano)
 
-1. Windows build, unit testovi, izolovani PostgreSQL restore i ručna regresija sidebara.
-2. Odvojeni instalacioni i korisnički folderi; zaseban paket i manifest za 6.0, verifikacija autentičnosti, bez downgrade-a i bez korišćenja v5.3 kanala.
+1. Windows build, 19/19 unit testova i izolovani PostgreSQL restore prošli su na 86e6fa7. Ručna regresija sidebara je otvorena (prijavljen različit oblik dugmadi).
+2. Uvedena je priprema neaktivnog paketa u odvojenom programskom folderu sa potpisanim manifestom. Detalji, ograničenja i testovi: [PREVIEW-PACKAGE-STAGING.md](PREVIEW-PACKAGE-STAGING.md). Produkcijski ključ i kanal objavljivanja nisu još konfigurisani.
 3. Stanje instalacije sa trajnim dnevnikom koraka; zaključavanje cele sesije, backup gate pre instalacije, priprema izvan aktivnog foldera, rollback koda bez diranja podataka.
 4. Kontrolisane migracije i kompatibilnost šeme; provera zdravlja API-ja, baze i UI pre dozvole upisa. Ako se ne može bezbedno vratiti prethodni kod, zaustaviti se bez prepisivanja baze.
 5. Aktivni testovi: oštećen ZIP, nestanak struje/prekid procesa, pun disk, zauzeta baza, neuspešna migracija, ponovno pokretanje, vraćanje iz odvojene kopije i verifikacija ćirilice i latinice.

@@ -95,6 +95,11 @@ public partial class MainWindow : Window
     private readonly IInventoryService _inventory;
     private readonly Dictionary<string,string> _cardValues = new();
     private const double MenuStep = 66;
+    private const double SidebarSize = 48;
+    private const double SidebarInset = 6;
+    private const double SidebarExtension = 160;
+    private const double SidebarCompactWidth = 60;
+    private const double SidebarOpenedWidth = SidebarSize + SidebarExtension;
 
     private void DashboardLoaded(object sender, RoutedEventArgs e)
     {
@@ -218,7 +223,7 @@ public partial class MainWindow : Window
     }
 
     private bool _menuHidden;
-    private readonly Button _pinMenu = new() { Height = 44, Margin = new Thickness(0,0,0,12), Cursor = Cursors.Hand };
+    private readonly Button _pinMenu = new() { Height = SidebarSize, Margin = new Thickness(0,0,0,12), Cursor = Cursors.Hand };
     private readonly Border _pill = new() { Height = 48, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, RenderTransformOrigin = new Point(.5,.5) };
     private readonly ScaleTransform _drop = new();
     private readonly ScaleTransform _hover = new();
@@ -307,7 +312,7 @@ public partial class MainWindow : Window
             action.BorderThickness = new Thickness(0);
             action.Padding = new Thickness(0);
             action.Margin = new Thickness(4, 3, 4, 5);
-            action.Height = 38;
+            action.Height = SidebarSize;
             action.FontSize = 19;
             action.Cursor = Cursors.Hand;
             action.HorizontalContentAlignment = HorizontalAlignment.Center;
@@ -355,11 +360,11 @@ public partial class MainWindow : Window
     {
         SidebarColumn.Width = new GridLength(_menuHidden ? 0 : _sidebarExpanded ? 216 : 100);
         SidebarToggleButton.Visibility = _menuHidden ? Visibility.Visible : Visibility.Collapsed;
-        ((Grid)_menuPanel.Parent).ColumnDefinitions[1].Width = new GridLength(_menuHidden ? 34 : 0);
+        ((Grid)_menuPanel.Parent).ColumnDefinitions[1].Width = new GridLength(_menuHidden ? SidebarCompactWidth : 0);
         _menuPanel.ClipToBounds = _menuHidden;
-        SidebarNavigationList.Margin = new Thickness(0,0,_sidebarExpanded ? 0 : -160,0);
+        SidebarNavigationList.Margin = new Thickness(0,0,_sidebarExpanded ? 0 : -SidebarExtension,0);
         var panel = _menuPanel;
-        var width = _menuHidden ? 0d : _sidebarExpanded ? 196d : 80d;
+        var width = _menuHidden ? 0d : _sidebarExpanded ? 196d : SidebarCompactWidth + 20;
         var start = panel.Width;
         var alpha = panel.Opacity;
         panel.BeginAnimation(WidthProperty, null);
@@ -443,11 +448,14 @@ public partial class MainWindow : Window
             var tint = popped ? Color.FromArgb(235,Mix(accent.R,surface.R),Mix(accent.G,surface.G),Mix(accent.B,surface.B)) :
                 Color.FromArgb((byte)(active ? (dark ? 164 : 66) : hovered ? 70 : (dark ? 55 : 23)),accent.R,accent.G,accent.B);
             tile.Background = active ? Brushes.Transparent : new SolidColorBrush(tint);
-            var margin = popped ? new Thickness(3,0,2,0) : !_sidebarExpanded ? new Thickness(3,0,161,0) : active ? new Thickness(0) : new Thickness(10,0,10,0);
-            var height = active && open ? 58d : 48d;
+            var margin = popped ? new Thickness(SidebarInset,0,SidebarInset,0)
+                : !_sidebarExpanded ? new Thickness(SidebarInset,0,SidebarInset + SidebarExtension,0)
+                : active ? new Thickness(0) : new Thickness(10,0,10,0);
+            // A compact tile remains 48 px high even on hover. Only the pinned active tile is taller.
+            var height = active && _sidebarExpanded ? 58d : SidebarSize;
             ResizeTile(tile, margin, height, popped);
             if (!active) continue;
-            ResizeTile(_pill, new Thickness(margin.Left,(MenuStep-height)/2,margin.Right - (_sidebarExpanded ? 0 : 160),0),height,popped);
+            ResizeTile(_pill, new Thickness(margin.Left,(MenuStep-height)/2,margin.Right - (_sidebarExpanded ? 0 : SidebarExtension),0),height,popped);
             byte Light(byte c) => (byte)(c + (255-c)*.4);
             _pill.Background = new LinearGradientBrush(Color.FromArgb(tint.A, Light(tint.R),Light(tint.G),Light(tint.B)),tint,90);
             _pill.BorderThickness = new Thickness(1);

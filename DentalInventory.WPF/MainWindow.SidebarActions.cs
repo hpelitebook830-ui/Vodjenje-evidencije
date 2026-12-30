@@ -10,7 +10,7 @@ namespace DentalInventory.WPF;
 public partial class MainWindow
 {
     private sealed record SidebarActionVisual(Button Button, FrameworkElement Icon, TextBlock Label,
-        StackPanel Content, Thickness RestMargin, bool IsPin, bool IsRestore);
+        StackPanel Content, bool IsPin, bool IsRestore);
 
     private SidebarActionVisual[] _sidebarActions = [];
     private SidebarActionVisual _pinAction = null!;
@@ -18,8 +18,8 @@ public partial class MainWindow
     private SidebarActionVisual _hideAction = null!;
     private SidebarActionVisual _restoreAction = null!;
 
-    // The existing direction glyph is intentionally retained.
-    internal string SidebarToggleDirection => (_restoreAction.Icon as TextBlock)?.Text ?? "";
+    private string _restoreDirection = "›";
+    internal string SidebarToggleDirection => _restoreDirection;
 
     private void InitializeSidebarActions()
     {
@@ -28,30 +28,20 @@ public partial class MainWindow
         _hideAction = CreateSidebarAction(_hideMenu, MenuIcon("M3,4 H21 V20 H3 Z M9,4 V20 M16,9 L13,12 16,15"));
         _sidebarActions = [_pinAction, _themeAction, _hideAction];
 
-        // Keep the collapsed grip's existing 22x40 size and visual direction.
-        // Anchor it at the same left edge; only the hovered width overlaps content.
+        // Restore is a matching circle, not the former narrow rectangular grip.
         Grid.SetColumnSpan(SidebarToggleButton, 2);
         Panel.SetZIndex(SidebarToggleButton, 6);
-        SidebarToggleButton.HorizontalAlignment = HorizontalAlignment.Left;
-        SidebarToggleButton.Margin = new Thickness(6, 12, 2, 0);
-
-        var glyph = new TextBlock
-        {
-            Text = "›",
-            FontSize = SidebarToggleButton.FontSize,
-            FontWeight = SidebarToggleButton.FontWeight,
-            VerticalAlignment = VerticalAlignment.Center,
-            Tag = "NoTheme"
-        };
-        glyph.SetBinding(TextBlock.ForegroundProperty, new System.Windows.Data.Binding(nameof(Control.Foreground))
-            { Source = SidebarToggleButton });
-        _restoreAction = CreateSidebarAction(SidebarToggleButton, glyph, isRestore: true);
+        _restoreAction = CreateSidebarAction(SidebarToggleButton, MenuIcon("M9,6 L15,12 9,18"), isRestore: true);
     }
 
     private SidebarActionVisual CreateSidebarAction(Button button, FrameworkElement icon,
         bool isPin = false, bool isRestore = false)
     {
         button.Tag = "NoTheme";
+        button.Template = (ControlTemplate)FindResource("SidebarCapsule");
+        button.Height = SidebarSize;
+        button.BorderThickness = new Thickness(0);
+        button.SetResourceReference(Control.ForegroundProperty, "ThemeSidebarTextBrush");
         var label = new TextBlock
         {
             Tag = "NoTheme",
@@ -60,18 +50,14 @@ public partial class MainWindow
             Margin = new Thickness(8, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center
         };
-        if (isRestore)
-            label.SetBinding(TextBlock.ForegroundProperty, new System.Windows.Data.Binding(nameof(Control.Foreground))
-                { Source = button });
-        else
-            label.SetResourceReference(TextBlock.ForegroundProperty, "ThemeSidebarTextBrush");
+        label.SetResourceReference(TextBlock.ForegroundProperty, "ThemeSidebarTextBrush");
 
         var content = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         content.Children.Add(icon);
         content.Children.Add(label);
         button.Content = content;
 
-        var action = new SidebarActionVisual(button, icon, label, content, button.Margin, isPin, isRestore);
+        var action = new SidebarActionVisual(button, icon, label, content, isPin, isRestore);
         SidebarHoverMotion.Attach(button, icon, label, () => Animated,
             () => isRestore ? _menuHidden : !_sidebarExpanded && !_menuHidden,
             StyleSidebarActions, listenToMouse: !PreviewUiCheck);
@@ -80,7 +66,8 @@ public partial class MainWindow
 
     private void SetRestoreDirection(string direction)
     {
-        ((TextBlock)_restoreAction.Icon).Text = direction;
+        _restoreDirection = direction;
+        ((IconPath)_restoreAction.Icon).Data = Geometry.Parse(direction == "›" ? "M9,6 L15,12 9,18" : "M15,6 L9,12 15,18");
     }
 
     private void StyleSidebarActions()
@@ -117,23 +104,28 @@ public partial class MainWindow
         action.Label.Margin = new Thickness(pinnedLabel ? 10 : 8, 0, 0, 0);
         ToolTipService.SetIsEnabled(button, !popped);
         button.HorizontalContentAlignment = popped ? HorizontalAlignment.Left : HorizontalAlignment.Center;
-        action.Content.Margin = new Thickness(popped ? action.IsRestore ? 6 : action.IsPin ? 18 : 14 : 0, 0, 0, 0);
+        action.Content.Margin = new Thickness(popped ? 12 : 0, 0, 0, 0);
 
         if (action.IsRestore)
         {
-            const double expandedWidth = 180;
-            var width = popped ? expandedWidth : 22d;
+            var width = popped ? SidebarOpenedWidth : SidebarSize;
             if (!Animated || !Equals(button.GetAnimationBaseValue(WidthProperty), width))
                 SidebarHoverMotion.AnimateDouble(button, WidthProperty, width,
                     SidebarHoverMotion.CloseMilliseconds, Animated, spring: popped);
-            return;
         }
-
-        // The dock/UniformGrid retains its established width and row sizes.
-        // Negative trailing margin allows just this button to extend over content.
-        var rest = action.RestMargin;
-        var margin = popped ? new Thickness(rest.Left, rest.Top, rest.Right - 160, rest.Bottom) : rest;
-        SidebarHoverMotion.AnimateMargin(button, margin, popped, Animated);
+        else
+        {
+            // The compact dock has a 60 px content column; 6 px insets yield
+            // a 48 px circle. Only the trailing inset moves during the hover.
+            var top = action.IsPin ? 0 : 3;
+            var bottom = action.IsPin ? 12 : 5;
+            var side = _sidebarExpanded ? 0 : SidebarInset;
+            button.HorizontalAlignment = _sidebarExpanded && !action.IsPin
+                ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+            button.Width = _sidebarExpanded && !action.IsPin ? SidebarSize : double.NaN;
+            var margin = new Thickness(side, top, side - (popped ? SidebarExtension : 0), bottom);
+            SidebarHoverMotion.AnimateMargin(button, margin, popped, Animated);
+        }
 
         if (popped)
         {
@@ -171,10 +163,13 @@ public partial class MainWindow
             var motion = SidebarHoverMotion.For(current.Surface)
                 ?? throw new InvalidDataException("Missing shared sidebar motion");
             var restWidth = current.Surface.ActualWidth;
+            if (!expanded && (Math.Abs(restWidth - SidebarSize) > .5 ||
+                Math.Abs(current.Surface.ActualHeight - SidebarSize) > .5))
+                throw new InvalidDataException($"Compact sidebar geometry: {restWidth}x{current.Surface.ActualHeight}");
             var otherWidths = surfaces.ToDictionary(item => item.Surface, item => item.Surface.ActualWidth);
             motion.SetHovered(true);
             UpdateLayout();
-            if (!expanded && current.Surface.ActualWidth <= restWidth + 80)
+            if (!expanded && (Math.Abs(current.Surface.ActualWidth - SidebarOpenedWidth) > .5 || Math.Abs(current.Surface.ActualHeight - SidebarSize) > .5))
                 throw new InvalidDataException("Compact sidebar surface did not extend");
             if (!motion.MatchesImmediateState(true) || motion.IsPopped == expanded)
                 throw new InvalidDataException("Sidebar hover or reduced-motion state");
@@ -206,12 +201,12 @@ public partial class MainWindow
         motion.SetHovered(true);
         UpdateLayout();
         if (!motion.MatchesImmediateState(true) || !motion.IsPopped ||
-            SidebarToggleButton.ActualWidth <= 22 || _restoreAction.Label.Visibility != Visibility.Visible ||
+            Math.Abs(SidebarToggleButton.ActualWidth - SidebarOpenedWidth) > .5 || Math.Abs(SidebarToggleButton.ActualHeight - SidebarSize) > .5 || _restoreAction.Label.Visibility != Visibility.Visible ||
             SidebarColumn.ActualWidth > .5)
             throw new InvalidDataException("Hidden sidebar hover");
         motion.SetHovered(false);
         UpdateLayout();
-        if (!motion.MatchesImmediateState(false) || SidebarToggleButton.Width != 22 ||
+        if (!motion.MatchesImmediateState(false) || SidebarToggleButton.Width != SidebarSize || SidebarToggleButton.Height != SidebarSize ||
             _restoreAction.Label.Visibility != Visibility.Collapsed)
             throw new InvalidDataException("Hidden sidebar hover did not reset");
     }

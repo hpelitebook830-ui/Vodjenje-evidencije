@@ -13,6 +13,27 @@
     <Window.Resources>
         <ui:Palette x:Key="SupplierTint"/>
         <CornerRadius x:Key="FieldRadius">8</CornerRadius>
+        <!-- One capsule template for pin, theme, hide and restore; navigation tiles use the same geometry. -->
+        <ControlTemplate x:Key="SidebarCapsule" TargetType="Button">
+            <Border x:Name="SidebarCapsuleSurface" Tag="NoTheme" CornerRadius="24"
+                    Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}">
+                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalAlignment="Center" RecognizesAccessKey="True"/>
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter TargetName="SidebarCapsuleSurface" Property="BorderThickness" Value="1"/>
+                    <Setter TargetName="SidebarCapsuleSurface" Property="BorderBrush" Value="{DynamicResource ThemeSidebarTextBrush}"/>
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter TargetName="SidebarCapsuleSurface" Property="Opacity" Value="0.8"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter TargetName="SidebarCapsuleSurface" Property="Opacity" Value="0.5"/>
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
         <Style TargetType="TextBlock" x:Key="CenteredValue">
             <Setter Property="HorizontalAlignment" Value="Center"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -1514,25 +1535,14 @@
                     </ListBox>
                 </DockPanel>
             </Border>
-            <Button x:Name="SidebarToggleButton" Grid.Column="1" Content="‹"
-                    Click="ToggleSidebar_Click" Width="22" Height="40"
-                    VerticalAlignment="Top" HorizontalAlignment="Center"
-                    Margin="2,12,2,0" FontSize="20" FontWeight="Bold"
-                    Background="#276A9E" Foreground="White"
-                    BorderBrush="#8DBCE0" BorderThickness="1" Cursor="Hand" ToolTip="Skupi bočni meni"
-                    Padding="0">
-                <Button.Template>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Grip" Background="{TemplateBinding Background}" CornerRadius="0,6,6,0">
-                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Opacity" Value="0.85"/></Trigger>
-                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Grip" Property="Opacity" Value="0.7"/></Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Button.Template>
-            </Button>
+            <Button x:Name="SidebarToggleButton" Grid.Column="1"
+                    Click="ToggleSidebar_Click" Width="48" Height="48"
+                    VerticalAlignment="Top" HorizontalAlignment="Left"
+                    Margin="6,12,0,0" BorderThickness="0" Cursor="Hand"
+                    Tag="NoTheme" ToolTip="Prikaži bočni meni" Padding="0"
+                    Background="{DynamicResource ThemeSidebarTileBrush}"
+                    Foreground="{DynamicResource ThemeSidebarTextBrush}"
+                    Template="{StaticResource SidebarCapsule}"/>
             <ContentControl x:Name="MainContentHost" Grid.Column="2" Content="{Binding SelectedTab}" Margin="10,10,12,10"
                             ClipToBounds="True" MinWidth="0" Loaded="MainContentHost_Loaded"/>
         </Grid>

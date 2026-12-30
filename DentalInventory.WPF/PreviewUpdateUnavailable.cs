@@ -6,7 +6,7 @@ namespace DentalInventory.WPF;
 internal sealed class PreviewUpdateUnavailable : IUpdateService
 {
     private static InvalidOperationException Unavailable() =>
-        new("Automatsko ažuriranje verzije 6.0 biće dostupno nakon provere PostgreSQL kopije i oporavka.");
+        new("Automatsko ažuriranje verzije 6.0 još nije omogućeno. Prvo se proveravaju potpisani paketi, instalacija i oporavak.");
 
     public Task<UpdateRelease?> CheckForUpdateAsync(string currentVersion, CancellationToken ct = default) =>
         Task.FromException<UpdateRelease?>(Unavailable());
